@@ -1,0 +1,204 @@
+% ===========================================================================
+%  MNIST-FPGA — Esboço do artigo
+%  Compilar com: pdflatex artigo.tex   (duas vezes)
+%  Ou importar este arquivo no Overleaf.
+%  Os marcadores \todo{} indicam o que ainda precisa ser escrito.
+% ===========================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage[a4paper,margin=3cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!50!black,
+    citecolor=blue!50!black,
+    urlcolor=blue!50!black,
+}
+
+% Marcador visual de pendência (remover na versão final)
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{Reconhecimento de Dígitos MNIST em FPGA:\\
+       Comparação entre Arquiteturas Sequencial e Parcialmente Paralela\\
+       com Rede Neural Quantizada}
+
+\author{
+    Nome do Aluno 1\thanks{Instituição, e-mail.}\\
+    Nome do Aluno 2\\
+    Nome do Aluno 3
+}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% ---------------------------------------------------------------------------
+\begin{abstract}
+\noindent
+\todo{Escrever o resumo em 150--250 palavras: contexto, objetivo, método
+(rede 784--16--10 quantizada), arquiteturas comparadas e o principal resultado
+numérico (acurácia, uso de recursos, latência ou energia).}
+\vspace{0.5em}
+
+\noindent\textbf{Palavras-chave:} redes neurais; FPGA; MNIST; quantização; arquitetura sequencial; processamento paralelo.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introdução}
+\label{sec:introducao}
+
+\todo{Contextualizar o uso de redes neurais embarcadas e a limitação de
+recursos em FPGA. Apresentar o problema: reconhecer dígitos do MNIST com uma
+rede quantizada na placa Altera DE1.}
+
+\todo{Listar as contribuições do trabalho: (i) modelo em software; (ii)
+quantização do modelo; (iii) implementação de duas arquiteturas de hardware;
+(iv) comparação de desempenho, recursos e consumo de energia.}
+
+\todo{Fechar o parágrafo de organização do artigo.}
+
+% ---------------------------------------------------------------------------
+\section{Fundamentação Teórica}
+\label{sec:fundamentacao}
+
+\subsection{Perceptron e redes neurais}
+\todo{Descrever o neurônio artificial, a soma ponderada $z = Wx + b$ e a
+função de ativação. Explicar a transição do perceptron para o MLP.}
+
+\subsection{Backpropagation e treinamento}
+\todo{Explicar o erro quadrático médio, a regra da cadeia e a atualização
+$w \leftarrow w - \eta \nabla w$ (gradiente descendente).}
+
+\subsection{Quantização}
+\todo{Definir quantização em ponto fixo, número de bits para pesos,
+ativações e bias, e o impacto esperado na acurácia.}
+
+\subsection{FPGA e operação MAC}
+\todo{Explicar LUTs, registradores, DSPs e a operação de multiplicação e
+acumulação (MAC), base das arquiteturas implementadas.}
+
+% ---------------------------------------------------------------------------
+\section{Trabalhos Relacionados}
+\label{sec:relacionados}
+
+\todo{Comparar com pelo menos 3--5 implementações de MNIST em FPGA.
+Descrever modelo, quantização, arquitetura e métricas reportadas. Fechar com a
+lacuna que este trabalho preenche.}
+
+% ---------------------------------------------------------------------------
+\section{Materiais e Métodos}
+\label{sec:metodologia}
+
+\subsection{Dataset MNIST}
+\todo{Descrever o conjunto: 60.000 imagens de treino e 10.000 de teste,
+28$\times$28 pixels, 10 classes.}
+
+\subsection{Modelo em software}
+\todo{Descrever a rede 784--16--10, ativação sigmoid, custo quadrático e
+backpropagation implementados em NumPy (\texttt{modelo/modelo.py} e
+\texttt{modelo/mnist.py}). Informar a acurácia obtida em software.}
+
+\subsection{Quantização do modelo}
+\todo{Descrever o esquema de quantização adotado, os bits escolhidos e a
+acurácia após a quantização.}
+
+\subsection{Arquitetura de hardware}
+\todo{Descrever o MAC e as duas arquiteturas: sequencial e parcialmente
+paralela. Inserir diagramas de bloco.}
+
+\begin{figure}[ht]
+    \centering
+    % \includegraphics[width=0.8\textwidth]{figuras/arquitetura.pdf}
+    \fbox{\parbox[c][4cm][c]{0.8\textwidth}{\centering [Inserir diagrama da arquitetura aqui]}}
+    \caption{Diagrama de blocos da arquitetura implementada.}
+    \label{fig:arquitetura}
+\end{figure}
+
+\subsection{Ambiente experimental}
+\todo{Descrever placa Altera DE1, versão do Quartus, ModelSim, frequência de
+clock e metodologia de medição de energia.}
+
+% ---------------------------------------------------------------------------
+\section{Resultados e Discussão}
+\label{sec:resultados}
+
+\todo{Apresentar e discutir os resultados. Preencher a
+Tabela~\ref{tab:comparacao} e comentar o \emph{trade-off} entre desempenho e
+área/energia.}
+
+\begin{table}[ht]
+    \centering
+    \caption{Comparação entre o modelo em software e as arquiteturas em FPGA.}
+    \label{tab:comparacao}
+    \begin{tabular}{lccc}
+        \toprule
+        Métrica & Software & Sequencial & Paralelo \\
+        \midrule
+        Acurácia (\%)          & -- & -- & -- \\
+        LUTs                   & -- & -- & -- \\
+        Registradores          & -- & -- & -- \\
+        DSPs                   & -- & -- & -- \\
+        Memória (bits)         & -- & -- & -- \\
+        Frequência (MHz)       & -- & -- & -- \\
+        Latência ($\mu$s)      & -- & -- & -- \\
+        Consumo de energia (mJ)& -- & -- & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Acurácia do modelo}
+\todo{Comparar acurácia em software e após a quantização.}
+
+\subsection{Uso de recursos}
+\todo{Comparar LUTs, registradores, DSPs e memória das duas arquiteturas.}
+
+\subsection{Desempenho}
+\todo{Comparar frequência máxima, latência e vazão.}
+
+\subsection{Consumo de energia}
+\todo{Apresentar as medições e a comparação.}
+
+% ---------------------------------------------------------------------------
+\section{Conclusão}
+\label{sec:conclusao}
+
+\todo{Retomar o objetivo, sintetizar os principais números e apresentar a
+conclusão sobre o \emph{trade-off} entre as arquiteturas.}
+
+\subsection*{Trabalhos Futuros}
+\todo{Sugerir melhorias: laço de treino completo, mais camadas, pipeline,
+outras estratégias de quantização.}
+
+% ---------------------------------------------------------------------------
+% Referências — substituir pelos itens reais (ABNT ou BibTeX).
+% Se usar BibTeX, troque este bloco por:
+%   \bibliographystyle{...}
+%   \bibliography{referencias}
+\begin{thebibliography}{9}
+
+\bibitem{ref1}
+\todo{Referência sobre o dataset MNIST.}
+
+\bibitem{ref2}
+\todo{Referência sobre redes neurais / backpropagation.}
+
+\bibitem{ref3}
+\todo{Referência sobre quantização de redes neurais.}
+
+\bibitem{ref4}
+\todo{Referência sobre implementações de MNIST em FPGA.}
+
+\end{thebibliography}
+
+\end{document}
