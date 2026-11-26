@@ -9,12 +9,12 @@ INDICE = 0
 
 np.random.seed(SEMENTE)
 
-(X_treino, Y_treino, y_treino), _ = carregar()
+(X_treino, Y_treino, y_treino), _ = carregar(lado=8)
 
 x = X_treino[:, INDICE : INDICE + 1]
 y = Y_treino[:, INDICE : INDICE + 1]
 
-rede = Network([784, 16, 10])
+rede = Network([64, 16, 10])
 
 saida = rede.feedforward(x)
 print(f"Imagem {INDICE} (rotulo {y_treino[INDICE]})")

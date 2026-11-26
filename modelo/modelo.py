@@ -62,3 +62,67 @@ class Network(object):
         self.biases = [
             b - (taxa / tamanho) * nb for b, nb in zip(self.biases, nabla_b)
         ]
+
+    def predict(self, X):
+        """Retorna o indice da classe com maior ativacao na saida."""
+        return np.argmax(self.feedforward(X), axis=0)
+
+    def evaluate(self, X, y):
+        """Retorna a acuracia (0.0 a 1.0) comparando predicoes com rotulos inteiros y."""
+        return float(np.mean(self.predict(X) == y))
+
+    def treinar(
+        self,
+        X_treino,
+        Y_treino,
+        epocas,
+        tamanho_lote,
+        taxa,
+        X_teste=None,
+        y_teste=None,
+        semente=None,
+        verbose=True,
+    ):
+        """Executa o treinamento por epocas usando gradiente descendente em mini-batches."""
+        rng = np.random.default_rng(semente)
+        n_treino = X_treino.shape[1]
+        historico = []
+
+        for epoca in range(1, epocas + 1):
+            ordem = rng.permutation(n_treino)
+            X_emb = X_treino[:, ordem]
+            Y_emb = Y_treino[:, ordem]
+
+            for inicio in range(0, n_treino, tamanho_lote):
+                fim = inicio + tamanho_lote
+                self.update_mini_batch(X_emb[:, inicio:fim], Y_emb[:, inicio:fim], taxa)
+
+            custo = self.cost(X_treino, Y_treino)
+            acuracia = self.evaluate(X_teste, y_teste) if X_teste is not None else None
+            historico.append({"epoca": epoca, "custo": custo, "acuracia": acuracia})
+
+            if verbose:
+                msg = f"Epoca {epoca:2d}/{epocas} | custo: {custo:.4f}"
+                if acuracia is not None:
+                    msg += f" | acuracia teste: {acuracia * 100:.2f}%"
+                print(msg)
+
+        return historico
+
+    def salvar(self, caminho):
+        """Salva a arquitetura, pesos e biases em arquivo .npz."""
+        dados = {"sizes": np.array(self.sizes, dtype=np.int64)}
+        for i, (w, b) in enumerate(zip(self.weights, self.biases)):
+            dados[f"w_{i}"] = w
+            dados[f"b_{i}"] = b
+        np.savez(caminho, **dados)
+
+    @classmethod
+    def carregar(cls, caminho):
+        """Carrega uma rede salva com o metodo salvar()."""
+        with np.load(caminho) as dados:
+            sizes = dados["sizes"].tolist()
+            rede = cls(sizes)
+            rede.weights = [dados[f"w_{i}"] for i in range(len(sizes) - 1)]
+            rede.biases = [dados[f"b_{i}"] for i in range(len(sizes) - 1)]
+        return rede
