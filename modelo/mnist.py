@@ -43,12 +43,27 @@ def _one_hot(rotulos, classes=10):
     return matriz
 
 
-def carregar(pasta=PASTA_PADRAO):
+def _reduzir_8x8(imagens):
+    """Reduz imagens (N, 784) para (N, 64) via media de blocos 3x3 na regiao central 24x24."""
+    grade = imagens.reshape(-1, 28, 28)[:, 2:26, 2:26]
+    return grade.reshape(-1, 8, 3, 8, 3).mean(axis=(2, 4)).reshape(-1, 64)
+
+
+def carregar(pasta=PASTA_PADRAO, lado=8):
+    if lado not in (8, 28):
+        raise ValueError("lado deve ser 8 (64 entradas) ou 28 (784 entradas).")
+
     caminhos = {chave: _baixar(nome, pasta) for chave, nome in ARQUIVOS.items()}
 
-    X_treino = _ler_imagens(caminhos["treino_imagens"]).T
+    treino_imgs = _ler_imagens(caminhos["treino_imagens"])
+    teste_imgs = _ler_imagens(caminhos["teste_imagens"])
+    if lado == 8:
+        treino_imgs = _reduzir_8x8(treino_imgs)
+        teste_imgs = _reduzir_8x8(teste_imgs)
+
+    X_treino = treino_imgs.T
     y_treino = _ler_rotulos(caminhos["treino_rotulos"])
-    X_teste = _ler_imagens(caminhos["teste_imagens"]).T
+    X_teste = teste_imgs.T
     y_teste = _ler_rotulos(caminhos["teste_rotulos"])
 
     treino = (X_treino, _one_hot(y_treino), y_treino)
