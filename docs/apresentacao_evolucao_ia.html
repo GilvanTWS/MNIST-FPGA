@@ -827,6 +827,11 @@
         </tr>
       </tbody>
     </table>
+
+    <div class="callout">
+      <div class="callout-head accent">◈ O que é o MAC (<span class="mono">mac.v</span>)?</div>
+      <strong>Multiply-Accumulate</strong> (<em>Multiplicação e Acumulação</em>): é a versão em hardware do <span class="mono accent">np.dot(w, x)</span>. A cada ciclo de clock (50 MHz), faz <span class="mono green">acc ← acc + pixel × peso</span> (<span class="mono">int8 × int8</span> somados num acumulador de 24 bits). Na versão <strong>sequencial</strong>, 1 único MAC calcula tudo passo a passo; na <strong>paralela</strong>, vários MACs rodam simultaneamente.
+    </div>
   </section>
 
   <!-- ==================== SLIDE 5: ANTES X DEPOIS VISÃO GERAL ==================== -->
@@ -933,7 +938,15 @@
             <text x="490" y="198" text-anchor="middle" fill="#93a0b8" font-size="11">10× menos memória ROM</text>
           </svg>
         </div>
-        <p class="note">No <span class="mono">hardware/comum/mac.v</span>, o acumulador de 24 bits foi dimensionado exatamente para <strong>64 produtos</strong> por neurônio da camada 1.</p>
+        <div class="callout amber">
+          <div class="callout-head amber">◈ Por que usar <span class="mono">8×8</span> e não <span class="mono">24×24</span>?</div>
+          <div class="callout-cols">
+            <div><strong class="accent">1. 24×24 é só ponte:</strong> 28 não divide por 3/8; recortar bordas permite blocos 3×3 exatos.</div>
+            <div><strong class="green">2. 9× menos ROM &amp; ~8× menos ciclos:</strong> 1.024 vs 9.216 pesos na camada 1 (1.184 vs 9.376 ciclos).</div>
+            <div><strong class="rose">3. Sem overflow no MAC (24 bits):</strong> 64×16.384 = 1,05M cabe; 576×16.384 = 9,44M &gt; 8,39M <em>estouraria</em>!</div>
+            <div><strong class="amber">4. Endereçamento limpo:</strong> <span class="mono">64 = 2⁶</span> → contador exato de 6 bits em Verilog, mantendo ~93–94%.</div>
+          </div>
+        </div>
       </div>
 
       <div>
@@ -947,9 +960,9 @@
 <span class="diff-add">+     if lado == 8:</span>
 <span class="diff-add">+         treino_imgs = _reduzir_8x8(treino_imgs)</span>
 <span class="diff-add">+         teste_imgs  = _reduzir_8x8(teste_imgs)</span></code></pre>
-        <div class="panel" style="margin-top: 14px;">
-          <h4 class="accent">Compatibilidade mantida</h4>
-          <p>Passar <span class="mono accent">lado=28</span> continua funcionando para comparar a acurácia em resolução completa (784 entradas) vs. versão FPGA (64 entradas).</p>
+        <div class="callout" style="margin-top: 12px;">
+          <div class="callout-head accent">◈ Compatibilidade mantida</div>
+          Passar <span class="mono accent">lado=28</span> continua funcionando para comparar a acurácia original (784 px) com a versão FPGA (64 px).
         </div>
       </div>
     </div>
@@ -1113,23 +1126,42 @@ Modelo salvo em: modelo/modelo_treinado.npz</code></pre>
     <h2>Preparo dos dados em <span class="mono accent">mnist.py</span></h2>
 
     <div class="two-col wide-left">
-      <div class="flow">
-        <div class="flow-step"><div class="num">1</div><p><strong>Download automático</strong> (<span class="mono">_baixar</span>): salva os 4 arquivos <span class="mono">.gz</span> em <span class="mono">modelo/dados/</span> apenas na 1ª execução.</p></div>
-        <div class="flow-step"><div class="num">2</div><p><strong>Leitura binária</strong> (<span class="mono">_ler_imagens</span> / <span class="mono">_ler_rotulos</span>): ignora o cabeçalho (<span class="mono">offset=16</span> e <span class="mono">8</span>) e divide pixels por <span class="mono">255.0</span> → faixa <span class="mono">[0.0, 1.0]</span>.</p></div>
-        <div class="flow-step"><div class="num">3</div><p><strong>Redução 8×8</strong> (<span class="mono">_reduzir_8x8</span>): recorta <span class="mono">24×24</span> central e tira média de blocos <span class="mono">3×3</span> → vetor de <strong>64 valores</strong>.</p></div>
-        <div class="flow-step"><div class="num">4</div><p><strong>One-hot & Transposição</strong>: cada dígito vira vetor de 10 posições e as matrizes são transpostas para que <strong>cada coluna seja uma imagem</strong>.</p></div>
+      <div class="flow" style="margin-top: 12px;">
+        <div class="flow-step"><div class="num">1</div><p><strong>Download automático</strong> (<span class="mono">_baixar</span>): baixa os 4 <span class="mono">.gz</span> para <span class="mono">modelo/dados/</span> só na 1ª execução.</p></div>
+        <div class="flow-step"><div class="num">2</div><p><strong>Leitura binária</strong>: não é PNG — pula o cabeçalho do arquivo (<span class="mono accent">offset=16</span> imagens, <span class="mono accent">offset=8</span> rótulos) e divide pixels por <span class="mono">255.0</span> → faixa <span class="mono">[0.0, 1.0]</span>.</p></div>
+        <div class="flow-step"><div class="num">3</div><p><strong>Redução 8×8</strong> (<span class="mono">_reduzir_8x8</span>): recorta miolo <span class="mono">24×24</span> e faz média de blocos <span class="mono">3×3</span> → vetor de <strong>64 pixels</strong>.</p></div>
+        <div class="flow-step"><div class="num">4</div><p><strong>One-hot &amp; Transposição (<span class="mono">.T</span>)</strong>: rótulo vira vetor de 10 posições e cada imagem vira uma <strong>coluna</strong>.</p></div>
       </div>
 
-      <div class="panel">
-        <h4 class="accent">Formatos devolvidos por <span class="mono">carregar(lado=8)</span></h4>
-        <ul>
-          <li><span class="mono">X_treino</span>: <strong>(64, 60000)</strong> — 60 mil colunas</li>
-          <li><span class="mono">Y_treino</span>: <strong>(10, 60000)</strong> — one-hot</li>
-          <li><span class="mono">y_treino</span>: <strong>(60000,)</strong> — rótulos 0..9</li>
-          <li><span class="mono">X_teste</span>: <strong>(64, 10000)</strong> — 10 mil colunas</li>
-          <li><span class="mono">y_teste</span>: <strong>(10000,)</strong> — para acurácia</li>
-        </ul>
-        <p style="margin-top: 14px; color: var(--green);">Colocar imagens nas colunas permite multiplicar um lote inteiro de uma só vez em <span class="mono">np.dot(W, X)</span>.</p>
+      <div>
+        <div class="panel" style="padding: 16px 20px;">
+          <h4 class="accent" style="margin-bottom: 8px;">Formatos de <span class="mono">carregar(lado=8)</span></h4>
+          <ul>
+            <li><span class="mono">X_treino</span>: <strong>(64, 60000)</strong> — 64 pixels × 60 mil imgs</li>
+            <li><span class="mono">Y_treino</span>: <strong>(10, 60000)</strong> — gabarito one-hot</li>
+            <li><span class="mono">y_treino</span>: <strong>(60000,)</strong> — rótulos inteiros 0..9</li>
+            <li><span class="mono">X_teste</span> / <span class="mono">y_teste</span>: <strong>10.000 imgs</strong> nunca vistas no treino</li>
+          </ul>
+          <p style="margin-top: 10px; color: var(--green); font-size: clamp(12.5px, 1.02vw, 15px);"><strong>Por que transpor (.T)?</strong> Com cada imagem numa coluna, o mesmo <span class="mono">np.dot(W, X)</span> processa 1 imagem <span class="mono">(64,1)</span> ou 32 <span class="mono">(64,32)</span> sem <span class="mono">for</span>!</p>
+        </div>
+
+        <div class="callout green" style="margin-top: 12px;">
+          <div class="callout-head green">◈ O que é One-Hot?</div>
+          <div>Rótulo <strong class="green mono">5</strong> <span class="accent">⟶</span> vetor de 10 posições com só a posição 5 "ligada" (<span class="mono">1</span>):</div>
+          <div class="vec-row">
+            <div class="vec-cell"><small>0</small>0</div>
+            <div class="vec-cell"><small>1</small>0</div>
+            <div class="vec-cell"><small>2</small>0</div>
+            <div class="vec-cell"><small>3</small>0</div>
+            <div class="vec-cell"><small>4</small>0</div>
+            <div class="vec-cell hot"><small>5 ▲</small>1</div>
+            <div class="vec-cell"><small>6</small>0</div>
+            <div class="vec-cell"><small>7</small>0</div>
+            <div class="vec-cell"><small>8</small>0</div>
+            <div class="vec-cell"><small>9</small>0</div>
+          </div>
+          <div class="dim" style="margin-top: 6px; font-size: clamp(11.5px, .95vw, 13.5px);">Casa com os 10 neurônios de saída (<span class="mono">a − Y</span>) e evita relação falsa (ex.: 8 ≠ 2×4).</div>
+        </div>
       </div>
     </div>
   </section>
@@ -1221,34 +1253,47 @@ Modelo salvo em: modelo/modelo_treinado.npz</code></pre>
     <div class="kicker">Parte 3 · Explicando toda a IA · 3/5 Aprendizado</div>
     <h2>Como a rede aprende: Custo e <span class="violet">Backpropagation</span></h2>
 
-    <div class="cards-3">
-      <div class="card top-amber">
-        <span class="tag">1 · Medir o erro</span>
+    <div class="arrow-flow">
+      <div class="card top-amber" style="padding: 16px 18px;">
+        <span class="tag amber">1 · Dar nota ao erro</span>
         <h3 class="mono">cost(X, Y)</h3>
-        <p>Erro quadrático médio (MSE) entre a saída da rede e o rótulo one-hot:</p>
-        <div class="formula" style="font-size: clamp(13px, 1.15vw, 18px); margin-top: 12px;">C = ½ · média( Σ (a − Y)² )</div>
+        <div class="formula" style="font-size: clamp(12.5px, 1.1vw, 17px); margin: 10px 0;">C = ½ · média( Σ (a − Y)² )</div>
+        <p style="font-size: clamp(12px, 1vw, 15px);"><strong>Para que serve:</strong> resume o erro da rede em 1 número. O <span class="mono amber">½</span> cancela o <span class="mono">2</span> quando derivamos o quadrado.</p>
       </div>
 
-      <div class="card top-violet">
-        <span class="tag">2 · Propagar o erro</span>
+      <div class="arrow-mid">→</div>
+
+      <div class="card top-violet" style="padding: 16px 18px;">
+        <span class="tag violet">2 · Repartir a culpa</span>
         <h3 class="mono">backprop(X, Y)</h3>
-        <p>Aplica a <strong>regra da cadeia</strong> da saída até a entrada:</p>
-        <div class="formula" style="font-size: clamp(12px, 1.05vw, 16px); margin-top: 12px;">δ<sub>L</sub> = (a<sub>L</sub> − Y) ⊙ σ'(z<sub>L</sub>)<br>δ<sub>l</sub> = (W<sub>l+1</sub>ᵀ δ<sub>l+1</sub>) ⊙ σ'(z<sub>l</sub>)</div>
+        <div class="formula" style="font-size: clamp(11.5px, 1.02vw, 15.5px); margin: 10px 0;">δ<sub>L</sub> = (a<sub>L</sub> − Y) ⊙ σ'(z<sub>L</sub>)<br>δ<sub>l</sub> = (W<sub>l+1</sub>ᵀ δ<sub>l+1</sub>) ⊙ σ'(z<sub>l</sub>)</div>
+        <p style="font-size: clamp(12px, 1vw, 15px);"><strong>Para que serve:</strong> calcula a culpa na saída (<span class="mono">δ<sub>L</sub></span>) e devolve para a oculta (<span class="mono">δ<sub>l</sub></span>) via regra da cadeia.</p>
       </div>
 
-      <div class="card top-green">
-        <span class="tag">3 · Ajustar pesos</span>
+      <div class="arrow-mid">→</div>
+
+      <div class="card top-green" style="padding: 16px 18px;">
+        <span class="tag green">3 · Corrigir pesos</span>
         <h3 class="mono">update_mini_batch()</h3>
-        <p>Move pesos e biases contra o gradiente (média do lote):</p>
-        <div class="formula" style="font-size: clamp(12.5px, 1.1vw, 17px); margin-top: 12px;">W ← W − (η / m) · ∇W<br>b ← b − (η / m) · ∇b</div>
+        <div class="formula" style="font-size: clamp(12px, 1.05vw, 16px); margin: 10px 0;">W ← W − (η / m) · ∇W<br>b ← b − (η / m) · ∇b</div>
+        <p style="font-size: clamp(12px, 1vw, 15px);"><strong>Para que serve:</strong> dá 1 passo <strong>contra</strong> o gradiente (sinal <span class="mono green">−</span>) para reduzir o custo <span class="mono">C</span>.</p>
       </div>
     </div>
 
-    <pre><code><span class="cm"># Trecho central do backprop em modelo/modelo.py</span>
-delta = (ativacoes[<span class="num">-1</span>] - Y) * <span class="fn">sigmoid_derivada</span>(zs[<span class="num">-1</span>])      <span class="cm"># erro na camada de saída</span>
-nabla_w[<span class="num">-1</span>] = np.<span class="fn">dot</span>(delta, ativacoes[<span class="num">-2</span>].T)                <span class="cm"># gradiente dos pesos W₁</span>
-<span class="kw">for</span> camada <span class="kw">in</span> range(<span class="num">2</span>, self.num_layers):
-    delta = np.<span class="fn">dot</span>(self.weights[-camada + <span class="num">1</span>].T, delta) * <span class="fn">sigmoid_derivada</span>(zs[-camada])</code></pre>
+    <div class="callout violet" style="margin-top: 14px;">
+      <div class="callout-head violet">◈ Guia rápido dos símbolos (o que cada letra significa)</div>
+      <div class="legend-grid">
+        <div class="legend-item"><span class="legend-sym a">a , Y</span><span>saída da rede vs. gabarito <em>one-hot</em></span></div>
+        <div class="legend-item"><span class="legend-sym v">δ<sub>L</sub> , δ<sub>l</sub></span><span>sinal de erro ("culpa") na saída e na oculta</span></div>
+        <div class="legend-item"><span class="legend-sym g">η , m</span><span>taxa de aprendizado (<span class="mono">3.0</span>) e lote (<span class="mono">32</span>)</span></div>
+        <div class="legend-item"><span class="legend-sym v">⊙</span><span>multiplicação elemento a elemento</span></div>
+        <div class="legend-item"><span class="legend-sym v">σ'(z)</span><span>derivada da sigmoid (sensibilidade)</span></div>
+        <div class="legend-item"><span class="legend-sym g">∇W , ∇b</span><span>gradientes: direção em que o erro sobe</span></div>
+        <div class="legend-item"><span class="legend-sym">Wᵀ</span><span>pesos transpostos (volta saída → oculta)</span></div>
+        <div class="legend-item"><span class="legend-sym g">−</span><span>sinal de menos: anda <em>descendo</em> o erro</span></div>
+        <div class="legend-item"><span class="legend-sym a">÷ m</span><span>média dos gradientes do mini-batch</span></div>
+      </div>
+    </div>
   </section>
 
   <!-- ==================== SLIDE 14: ETAPA 4 - TREINAMENTO POR ÉPOCAS ==================== -->
@@ -1275,6 +1320,24 @@ nabla_w[<span class="num">-1</span>] = np.<span class="fn">dot</span>(delta, ati
           <li><span class="mono">--lado 8</span> — entrada 8×8 (64 pixels)</li>
           <li><span class="mono">--semente 42</span> — garante reprodutibilidade</li>
         </ul>
+      </div>
+    </div>
+
+    <div class="callout green">
+      <div class="callout-head green">◈ O que são Mini-Batches? (pequenos grupos de imagens por atualização)</div>
+      <div class="callout-cols-3">
+        <div class="mini-box">
+          <strong>1 imagem por vez</strong>
+          Muito ruidoso (cada imagem puxa para um lado) e não aproveita o NumPy matricial.
+        </div>
+        <div class="mini-box">
+          <strong>60.000 de uma vez (batch)</strong>
+          Estável, mas faz só <strong>1 ajuste por época</strong> — demora demais para convergir.
+        </div>
+        <div class="mini-box best">
+          <strong>★ Mini-batch de 32 (nosso)</strong>
+          Meio-termo ideal: <strong>1.875 passos firmes</strong> por época (<span class="mono">60.000 ÷ 32</span>) usando a média do lote.
+        </div>
       </div>
     </div>
   </section>
@@ -1305,6 +1368,28 @@ b_0   : float64 (<span class="num">16</span>, <span class="num">1</span>)
 w_1   : float64 (<span class="num">10</span>, <span class="num">16</span>)
 b_1   : float64 (<span class="num">10</span>, <span class="num">1</span>)</code></pre>
         <p style="margin-top: 12px;">Com <span class="mono">Network.carregar()</span>, o script de quantização não precisará treinar a rede novamente — basta ler o <span class="mono">.npz</span>.</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <div class="callout-head accent">◈ O que é <span class="mono">argmax</span>? (posição do maior valor, não o valor em si)</div>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;">
+        <div class="vec-row" style="margin-top: 2px;">
+          <div class="vec-cell"><small>0</small>.01</div>
+          <div class="vec-cell"><small>1</small>.02</div>
+          <div class="vec-cell"><small>2</small>.05</div>
+          <div class="vec-cell"><small>3</small>.03</div>
+          <div class="vec-cell"><small>4</small>.01</div>
+          <div class="vec-cell hot"><small>5 ▲</small>0.94</div>
+          <div class="vec-cell"><small>6</small>.02</div>
+          <div class="vec-cell"><small>7</small>.01</div>
+          <div class="vec-cell"><small>8</small>.04</div>
+          <div class="vec-cell"><small>9</small>.01</div>
+        </div>
+        <div style="font-size: clamp(12.5px, 1.05vw, 15.5px); line-height: 1.45;">
+          <div><span class="mono dim">max</span> <span class="accent">⟶</span> <span class="mono">0.94</span> <span class="dim">(nota do vencedor)</span></div>
+          <div><strong class="mono green">argmax</strong> <span class="green">⟶</span> <strong class="mono green">5</strong> <span>(índice = <strong>dígito previsto</strong> → na FPGA: <span class="mono amber">argmax.v</span>)</span></div>
+        </div>
       </div>
     </div>
   </section>
