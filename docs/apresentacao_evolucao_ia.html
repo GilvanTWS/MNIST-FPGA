@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MNIST-FPGA — Recap, Evolução (Antes × Depois) e Arquitetura da IA</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0b1020;
+    --panel: #131a2e;
+    --panel-2: #1a2340;
+    --accent: #4cc9f0;
+    --accent-2: #7b61ff;
+    --green: #3ddc97;
+    --amber: #ffd166;
+    --rose: #ff6b8b;
+    --text: #e8ecf5;
+    --muted: #93a0b8;
+    --line: #26304d;
+  }
+
+  html, body {
+    height: 100%;
+    background: radial-gradient(circle at 15% 10%, #16224a 0%, var(--bg) 48%, #070a14 100%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    overflow: hidden;
+  }
+
+  #deck { position: relative; height: 100vh; width: 100vw; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 5vh 6.5vw 9.5vh;
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+    transition: opacity .32s ease, transform .32s ease;
+    overflow-y: auto;
+  }
+
+  .slide.active { opacity: 1; transform: none; pointer-events: auto; }
+
+  .rule {
+    position: absolute;
+    top: 0;
+    left: 6.5vw;
+    right: 6.5vw;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--line), transparent);
+  }
+
+  .kicker {
+    font-size: clamp(12px, 1.05vw, 16px);
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 800;
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    font-size: clamp(36px, 4.9vw, 74px);
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    margin-bottom: 18px;
+  }
+
+  h2 {
+    font-size: clamp(26px, 3.2vw, 48px);
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    margin-bottom: 12px;
+  }
+
+  .sub {
+    font-size: clamp(15px, 1.45vw, 22px);
+    color: var(--muted);
+    line-height: 1.45;
+    max-width: 72ch;
+  }
+
+  .accent { color: var(--accent); }
+  .violet { color: var(--accent-2); }
+  .green { color: var(--green); }
+  .amber { color: var(--amber); }
+  .rose { color: var(--rose); }
+  .dim { color: var(--muted); }
+  .mono { font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace; }
+
+  /* Capa */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: clamp(12px, 1vw, 15px);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: rgba(19, 26, 46, .7);
+    padding: 8px 16px;
+    border-radius: 999px;
+    margin-bottom: 22px;
+    width: fit-content;
+  }
+
+  .badge .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+  }
+
+  .cover-acts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 32px;
+    max-width: 1080px;
+  }
+
+  .act-pill {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px;
+    cursor: pointer;
+    transition: border-color .2s, transform .15s;
+  }
+
+  .act-pill:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .act-pill .act-num {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .act-pill h3 { font-size: clamp(16px, 1.4vw, 21px); margin-bottom: 6px; }
+  .act-pill p { font-size: clamp(13px, 1.05vw, 15px); color: var(--muted); line-height: 1.4; }
+
+  /* Listas */
+  ul.clean { list-style: none; margin-top: 20px; display: grid; gap: 13px; }
+
+  ul.clean li {
+    position: relative;
+    padding-left: 28px;
+    font-size: clamp(15px, 1.4vw, 21px);
+    line-height: 1.42;
+    color: var(--text);
+  }
+
+  ul.clean li::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: .5em;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    transform: rotate(45deg);
+  }
+
+  /* Grids e Cards */
+  .cards-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+  .cards-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+  .cards-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+  .cards-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card.top-accent { border-top: 3px solid var(--accent); }
+  .card.top-green  { border-top: 3px solid var(--green); }
+  .card.top-amber  { border-top: 3px solid var(--amber); }
+  .card.top-violet { border-top: 3px solid var(--accent-2); }
+  .card.top-rose   { border-top: 3px solid var(--rose); }
+
+  .card .tag {
+    display: inline-block;
+    font-size: clamp(11px, .9vw, 13px);
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .card h3 {
+    font-size: clamp(16px, 1.45vw, 22px);
+    margin-bottom: 8px;
+    line-height: 1.25;
+  }
+
+  .card p {
+    font-size: clamp(13px, 1.15vw, 17px);
+    color: var(--muted);
+    line-height: 1.42;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+    margin-top: 20px;
+  }
+
+  .two-col.wide-left { grid-template-columns: 1.18fr .82fr; }
+  .two-col.wide-right { grid-template-columns: .82fr 1.18fr; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px 24px;
+  }
+
+  .panel.before { border-color: rgba(255, 107, 139, .45); background: linear-gradient(180deg, rgba(255,107,139,.07), var(--panel)); }
+  .panel.after  { border-color: rgba(61, 220, 151, .45);  background: linear-gradient(180deg, rgba(61,220,151,.07), var(--panel)); }
+
+  .panel h4 {
+    font-size: clamp(16px, 1.4vw, 22px);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .panel p, .panel li {
+    font-size: clamp(13.5px, 1.18vw, 18px);
+    line-height: 1.44;
+    color: var(--muted);
+  }
+
+  .panel ul { list-style: none; display: grid; gap: 9px; }
+  .panel li { padding-left: 20px; position: relative; }
+  .panel li::before {
+    content: "›";
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-weight: 800;
+  }
+  .panel.before li::before { color: var(--rose); content: "−"; }
+  .panel.after  li::before { color: var(--green); content: "+"; }
+
+  /* Linha do tempo */
+  .timeline {
+    display: flex;
+    align-items: flex-start;
+    margin-top: 34px;
+    position: relative;
+  }
+
+  .timeline::before {
+    content: "";
+    position: absolute;
+    top: 22px;
+    left: 7%;
+    right: 7%;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--green));
+    opacity: .6;
+  }
+
+  .step { flex: 1; position: relative; text-align: center; padding: 0 8px; }
+  .step .circle {
+    width: 46px; height: 46px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 17px;
+    color: var(--bg);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    position: relative;
+    z-index: 1;
+  }
+  .step.now .circle {
+    background: linear-gradient(135deg, var(--green), var(--accent));
+    box-shadow: 0 0 22px rgba(61, 220, 151, .55);
+  }
+  .step .label { font-size: clamp(13px, 1.15vw, 17px); font-weight: 700; line-height: 1.3; }
+  .step .label small { display: block; margin-top: 5px; font-weight: 400; color: var(--muted); font-size: .86em; line-height: 1.35; }
+
+  /* Código & Diff */
+  pre {
+    margin-top: 14px;
+    background: #060a15;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    border-radius: 12px;
+    padding: 16px 18px;
+    overflow-x: auto;
+  }
+
+  code {
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+    font-size: clamp(12.5px, 1.12vw, 17px);
+    line-height: 1.5;
+    color: #d7e2ff;
+  }
+
+  .kw  { color: #ff8fab; }
+  .fn  { color: #4cc9f0; }
+  .str { color: #3ddc97; }
+  .num { color: #ffd166; }
+  .cm  { color: #6e7d99; }
+  .diff-del { display: block; background: rgba(255,107,139,.13); color: #ff9eb5; margin: 0 -18px; padding: 0 18px; }
+  .diff-add { display: block; background: rgba(61,220,151,.13);  color: #7bf1b8; margin: 0 -18px; padding: 0 18px; }
+
+  /* Tabela */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 18px;
+    font-size: clamp(13.5px, 1.18vw, 18px);
+  }
+
+  th, td {
+    text-align: left;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--accent);
+    font-size: clamp(11.5px, .95vw, 14px);
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    background: rgba(26, 35, 64, .55);
+  }
+
+  td:first-child { color: var(--text); font-weight: 700; width: 22%; }
+
+  /* KPI / Métricas */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+  }
+
+  .stat {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 20px;
+    text-align: center;
+  }
+
+  .stat .big {
+    font-size: clamp(24px, 2.7vw, 42px);
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+
+  .stat .lbl {
+    font-size: clamp(12px, 1vw, 15px);
+    color: var(--muted);
+  }
+
+  /* Fluxo */
+  .flow { display: grid; gap: 11px; margin-top: 18px; }
+  .flow-step {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 18px;
+  }
+  .flow-step .num {
+    flex: 0 0 auto;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+    color: #06101f;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .flow-step p { font-size: clamp(14px, 1.2vw, 18px); line-height: 1.35; }
+
+  /* Fórmula e Nota */
+  .formula {
+    background: rgba(6, 10, 21, .75);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 18px;
+    text-align: center;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: clamp(16px, 1.65vw, 26px);
+    color: var(--text);
+  }
+
+  .note {
+    margin-top: 18px;
+    font-size: clamp(13.5px, 1.18vw, 18px);
+    color: var(--amber);
+    border-left: 4px solid var(--amber);
+    padding: 6px 0 6px 16px;
+    line-height: 1.42;
+    background: rgba(255, 209, 102, .05);
+    border-radius: 0 8px 8px 0;
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: clamp(11px, .9vw, 13px);
+    font-weight: 700;
+    letter-spacing: .05em;
+  }
+  .pill.ok   { background: rgba(61,220,151,.16); color: var(--green); border: 1px solid rgba(61,220,151,.35); }
+  .pill.wip  { background: rgba(255,209,102,.15); color: var(--amber); border: 1px solid rgba(255,209,102,.35); }
+  .pill.next { background: rgba(147,160,184,.15); color: var(--muted); border: 1px solid rgba(147,160,184,.3); }
+
+  /* Diagrama SVG wrapper */
+  .svg-box {
+    background: #070c1a;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .svg-box svg { width: 100%; height: auto; max-height: 36vh; }
+
+  /* Caixas de observação / glossário visual */
+  .callout {
+    margin-top: 14px;
+    background: linear-gradient(180deg, rgba(76, 201, 240, .09), rgba(19, 26, 46, .95));
+    border: 1px solid rgba(76, 201, 240, .4);
+    border-left: 4px solid var(--accent);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: clamp(12.5px, 1.05vw, 15.5px);
+    line-height: 1.42;
+    color: var(--text);
+  }
+  .callout.amber  { background: linear-gradient(180deg, rgba(255, 209, 102, .09), rgba(19, 26, 46, .95)); border-color: rgba(255, 209, 102, .4); border-left-color: var(--amber); }
+  .callout.green  { background: linear-gradient(180deg, rgba(61, 220, 151, .09), rgba(19, 26, 46, .95));  border-color: rgba(61, 220, 151, .4);  border-left-color: var(--green); }
+  .callout.violet { background: linear-gradient(180deg, rgba(123, 97, 255, .10), rgba(19, 26, 46, .95));  border-color: rgba(123, 97, 255, .45); border-left-color: var(--accent-2); }
+
+  .callout-head {
+    font-size: clamp(11px, .92vw, 13.5px);
+    font-weight: 800;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .callout-cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 18px;
+    margin-top: 6px;
+  }
+  .callout-cols-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .mini-box {
+    background: rgba(6, 10, 21, .68);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: clamp(12px, 1vw, 14.5px);
+    line-height: 1.38;
+    color: var(--muted);
+  }
+  .mini-box strong { color: var(--text); display: block; margin-bottom: 3px; }
+  .mini-box.best { border-color: rgba(61, 220, 151, .55); background: rgba(61, 220, 151, .08); }
+  .mini-box.best strong { color: var(--green); }
+
+  /* Legenda de símbolos (Slide 13) */
+  .legend-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 14px;
+    margin-top: 8px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: clamp(11.5px, .98vw, 14.5px);
+    color: var(--muted);
+    line-height: 1.32;
+  }
+  .legend-sym {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-weight: 800;
+    color: var(--accent);
+    background: rgba(76, 201, 240, .12);
+    border: 1px solid rgba(76, 201, 240, .28);
+    border-radius: 6px;
+    padding: 1px 7px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .legend-sym.v { color: #c4b5fd; background: rgba(123, 97, 255, .15); border-color: rgba(123, 97, 255, .35); }
+  .legend-sym.g { color: var(--green); background: rgba(61, 220, 151, .14); border-color: rgba(61, 220, 151, .35); }
+  .legend-sym.a { color: var(--amber); background: rgba(255, 209, 102, .14); border-color: rgba(255, 209, 102, .35); }
+
+  /* Vetor visual (One-Hot & argmax) */
+  .vec-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+  .vec-cell {
+    min-width: 34px;
+    padding: 4px 5px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: #060a15;
+    text-align: center;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: clamp(11px, .92vw, 13.5px);
+    color: var(--muted);
+  }
+  .vec-cell small {
+    display: block;
+    font-size: 9.5px;
+    color: #5f6c87;
+    margin-bottom: 1px;
+  }
+  .vec-cell.hot {
+    border-color: var(--green);
+    background: rgba(61, 220, 151, .18);
+    color: var(--green);
+    font-weight: 800;
+    box-shadow: 0 0 10px rgba(61, 220, 151, .25);
+  }
+  .vec-cell.hot small { color: var(--green); }
+
+  .arrow-flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .arrow-mid {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(20px, 2vw, 30px);
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  /* HUD */
+  #bar {
+    position: fixed;
+    bottom: 7.2vh;
+    left: 0;
+    height: 3px;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--green));
+    transition: width .3s ease;
+    z-index: 12;
+  }
+
+  .hud {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 7.2vh;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6.5vw;
+    background: linear-gradient(180deg, rgba(7,10,20,0), rgba(7,10,20,.95) 35%);
+    z-index: 11;
+    gap: 12px;
+  }
+
+  .hud-nav { display: flex; align-items: center; gap: 10px; }
+
+  .hud button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: clamp(13px, 1.05vw, 16px);
+    font-weight: 700;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: border-color .2s, transform .1s;
+  }
+
+  .hud button:hover { border-color: var(--accent); }
+  .hud button:active { transform: scale(.97); }
+
+  .sec-tabs {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .sec-tab {
+    font-size: clamp(11px, .9vw, 13px);
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-weight: 700;
+    transition: all .2s;
+  }
+
+  .sec-tab.active {
+    background: rgba(76, 201, 240, .15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  #counter {
+    font-size: clamp(13px, 1.05vw, 16px);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    min-width: 58px;
+    text-align: center;
+  }
+
+  @media (max-width: 960px) {
+    .cover-acts, .cards-2, .cards-3, .cards-4, .cards-5, .two-col, .two-col.wide-left, .two-col.wide-right, .stats,
+    .callout-cols, .callout-cols-3, .legend-grid, .arrow-flow {
+      grid-template-columns: 1fr;
+    }
+    .arrow-mid { transform: rotate(90deg); }
+    .timeline { flex-wrap: wrap; gap: 16px; }
+    .timeline::before { display: none; }
+    .step { flex: 1 1 42%; }
+    .sec-tabs { display: none; }
+  }
+
+  @media print {
+    html, body { overflow: visible; height: auto; background: #0b1020; }
+    #deck { height: auto; width: auto; }
+    .slide {
+      position: relative;
+      opacity: 1 !important;
+      transform: none !important;
+      pointer-events: auto;
+      page-break-after: always;
+      min-height: 100vh;
+      padding: 40px 56px;
+    }
+    .hud, #bar { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<main id="deck">
+
+  <!-- ==================== SLIDE 1: CAPA ==================== -->
+  <section class="slide active" data-sec="recap">
+    <div class="badge"><span class="dot"></span> Projeto MNIST-FPGA · Altera DE1</div>
+    <h1>Evolução do<br><span class="accent">Modelo de IA</span></h1>
+    <p class="sub">Recap geral do projeto, comparação <strong class="rose">Antes</strong> × <strong class="green">Depois</strong> dos últimos commits e explicação completa de toda a implementação de Inteligência Artificial em NumPy.</p>
+
+    <div class="cover-acts">
+      <div class="act-pill" onclick="go(1)">
+        <div class="act-num">Parte 1 · Slides 2–4</div>
+        <h3>Recap do Projeto</h3>
+        <p>Objetivo na FPGA DE1, frentes da equipe, linha do tempo e status atual do repositório.</p>
+      </div>
+      <div class="act-pill" onclick="go(4)">
+        <div class="act-num">Parte 2 · Slides 5–9</div>
+        <h3>Antes × Depois</h3>
+        <p>O que mudou nos commits recentes: entrada 8×8, treino completo, avaliação e persistência.</p>
+      </div>
+      <div class="act-pill" onclick="go(9)">
+        <div class="act-num">Parte 3 · Slides 10–16</div>
+        <h3>A IA por Completo</h3>
+        <p>Cada arquivo de <span class="mono">modelo/</span>, matemática da rede e ponte para o hardware.</p>
+      </div>
+    </div>
+
+    <p class="dim" style="margin-top: 24px; font-size: clamp(13px, 1vw, 15px);">
+      Use as setas <span class="mono accent">← →</span>, <span class="mono accent">Espaço</span> ou os botões abaixo para navegar
+    </p>
+  </section>
+
+  <!-- ==================== SLIDE 2: RECAP OBJETIVO & EQUIPE ==================== -->
+  <section class="slide" data-sec="recap">
+    <div class="rule"></div>
+    <div class="kicker">Parte 1 · Recap Geral</div>
+    <h2>O projeto <span class="accent">MNIST-FPGA</span></h2>
+    <p class="sub">Implementar reconhecimento de dígitos manuscritos (0 a 9) com uma rede neural quantizada na FPGA <strong>Altera DE1 (Cyclone II EP2C20F484C7)</strong>, comparando duas arquiteturas em desempenho, área e consumo de energia.</p>
+
+    <div class="cards-4">
+      <div class="card top-accent">
+        <span class="tag">Frente 1</span>
+        <h3>Inteligência Artificial</h3>
+        <p>Rede neural em NumPy, treinamento no MNIST, redução 8×8 e quantização para inteiros.</p>
+      </div>
+      <div class="card top-violet">
+        <span class="tag">Frente 2</span>
+        <h3>Hardware Sequencial</h3>
+        <p>1 unidade MAC reaproveitada sob FSM: menor uso de recursos, linha de base da comparação.</p>
+      </div>
+      <div class="card top-amber">
+        <span class="tag">Frente 3</span>
+        <h3>Hardware Paralelo</h3>
+        <p>Execução parcialmente paralela: menor latência em troca de mais LEs e multiplicadores.</p>
+      </div>
+      <div class="card top-green">
+        <span class="tag">Frente 4</span>
+        <h3>Integração & Artigo</h3>
+        <p>Unir pesos treinados ao Verilog, validar na placa DE1 e documentar os resultados científicos.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3: LINHA DO TEMPO ==================== -->
+  <section class="slide" data-sec="recap">
+    <div class="rule"></div>
+    <div class="kicker">Parte 1 · Recap Geral</div>
+    <h2>Nossa jornada até aqui</h2>
+    <p class="sub">Da pesquisa teórica e construção da apostila até o modelo completo alinhado ao hardware.</p>
+
+    <div class="timeline">
+      <div class="step">
+        <div class="circle">1</div>
+        <div class="label">Estrutura<small>Equipe em 4 frentes + repositório GitHub com pastas e branches</small></div>
+      </div>
+      <div class="step">
+        <div class="circle">2</div>
+        <div class="label">Base & Apostila<small>Estudo do zero (Aulas 1–6) e primeiro perceptron 5×5</small></div>
+      </div>
+      <div class="step">
+        <div class="circle">3</div>
+        <div class="label">Rede Inicial<small>Classe Network (784→16→10) com 1 passo de backprop</small></div>
+      </div>
+      <div class="step">
+        <div class="circle">4</div>
+        <div class="label">MAC em Verilog<small><span class="mono">mac.v</span> int8×int8 (24 bits) validado com 10.210 testes</small></div>
+      </div>
+      <div class="step now">
+        <div class="circle">5</div>
+        <div class="label"><span class="green">Etapa Atual</span><small>Treino completo 64→16→10 (~93–94%) e pesos salvos</small></div>
+      </div>
+    </div>
+
+    <p class="note">O marco atual fecha o ciclo de software em ponto flutuante (NumPy) e já conversa diretamente com o formato de 64 pixels do <span class="mono">mac.v</span>.</p>
+  </section>
+
+  <!-- ==================== SLIDE 4: STATUS DO REPOSITÓRIO ==================== -->
+  <section class="slide" data-sec="recap">
+    <div class="rule"></div>
+    <div class="kicker">Parte 1 · Recap Geral</div>
+    <h2>Panorama atual do repositório</h2>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Pasta</th>
+          <th>O que já temos</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="mono accent">modelo/</td>
+          <td>Loader MNIST (8×8 e 28×28), classe <span class="mono">Network</span> completa, <span class="mono">treinar.py</span>, <span class="mono">exemplo.py</span> e <span class="mono">perceptron_demo.py</span></td>
+          <td><span class="pill ok">Treino pronto</span></td>
+        </tr>
+        <tr>
+          <td class="mono accent">hardware/</td>
+          <td><span class="mono">comum/mac.v</span> compartilhado + projeto Quartus II (<span class="mono">sequencial/</span>) sintetizado a 50 MHz; <span class="mono">paralelo/</span> e <span class="mono">placa/</span> a implementar</td>
+          <td><span class="pill wip">MAC validado</span></td>
+        </tr>
+        <tr>
+          <td class="mono accent">testes/</td>
+          <td>Testbench autoverificável <span class="mono">tb_mac.v</span> e script ModelSim <span class="mono">sim_mac.do</span> (10.210 verificações, 0 erros)</td>
+          <td><span class="pill ok">Validado</span></td>
+        </tr>
+        <tr>
+          <td class="mono accent">artigo/ & docs/</td>
+          <td>Esboço LaTeX (<span class="mono">artigo.tex</span>), apostila atualizada até Aula 6 e apresentações HTML</td>
+          <td><span class="pill wip">Em evolução</span></td>
+        </tr>
+        <tr>
+          <td class="mono accent">resultados/</td>
+          <td>Espaço reservado para métricas de acurácia quantizada, LEs, Fmax, latência e energia</td>
+          <td><span class="pill next">Próxima fase</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ==================== SLIDE 5: ANTES X DEPOIS VISÃO GERAL ==================== -->
+  <section class="slide" data-sec="diff">
+    <div class="rule"></div>
+    <div class="kicker">Parte 2 · Antes × Depois (Commits a09abda · 914bd02 · fd48615)</div>
+    <h2>O salto da última atualização</h2>
+    <p class="sub">Saímos de um protótipo didático de <strong>1 única imagem</strong> para um pipeline real de treinamento alinhado à FPGA.</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Aspecto</th>
+          <th style="color: var(--rose);">Antes (9a53952)</th>
+          <th style="color: var(--green);">Depois (fd48615)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Entrada da rede</td>
+          <td>Sempre <span class="mono">28×28</span> (<strong>784</strong> pixels)</td>
+          <td>Padrão <span class="mono">8×8</span> (<strong>64</strong> pixels, igual ao <span class="mono">mac.v</span>) + opção <span class="mono">lado=28</span></td>
+        </tr>
+        <tr>
+          <td>Parâmetros</td>
+          <td><span class="mono">[784, 16, 10]</span> → <strong>12.730</strong> parâmetros</td>
+          <td><span class="mono">[64, 16, 10]</span> → <strong>1.210</strong> parâmetros (<span class="green">−90,5%</span>)</td>
+        </tr>
+        <tr>
+          <td>Treinamento</td>
+          <td>Apenas <strong>1 atualização</strong> em <strong>1 imagem</strong></td>
+          <td>Laço por <strong>épocas</strong> com embaralhamento e <strong>mini-batches</strong></td>
+        </tr>
+        <tr>
+          <td>Avaliação</td>
+          <td>Sem predição em lote nem acurácia</td>
+          <td><span class="mono">predict()</span> e <span class="mono">evaluate()</span> nas 10.000 imagens de teste</td>
+        </tr>
+        <tr>
+          <td>Persistência</td>
+          <td>Pesos descartados ao fim da execução</td>
+          <td><span class="mono">salvar()</span> / <span class="mono">carregar()</span> em <span class="mono">.npz</span></td>
+        </tr>
+        <tr>
+          <td>Script principal</td>
+          <td>Somente <span class="mono">exemplo.py</span></td>
+          <td>Novo <span class="mono">treinar.py</span> com argumentos de linha de comando</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ==================== SLIDE 6: DIFF 1 - MNIST 8x8 ==================== -->
+  <section class="slide" data-sec="diff">
+    <div class="rule"></div>
+    <div class="kicker">Parte 2 · Antes × Depois · modelo/mnist.py</div>
+    <h2>Alinhamento com a FPGA: <span class="rose">784</span> → <span class="green">64</span> pixels</h2>
+
+    <div class="two-col wide-left">
+      <div>
+        <div class="svg-box">
+          <svg viewBox="0 0 640 215" xmlns="http://www.w3.org/2000/svg">
+            <!-- 28x28 -->
+            <rect x="14" y="24" width="136" height="136" rx="8" fill="#131a2e" stroke="#ff6b8b" stroke-width="2"/>
+            <rect x="26" y="36" width="112" height="112" rx="4" fill="rgba(76,201,240,.14)" stroke="#4cc9f0" stroke-dasharray="5 3" stroke-width="1.8"/>
+            <text x="82" y="96" text-anchor="middle" fill="#e8ecf5" font-size="16" font-weight="700" font-family="monospace">28 × 28</text>
+            <text x="82" y="116" text-anchor="middle" fill="#93a0b8" font-size="12" font-family="sans-serif">784 pixels</text>
+            <text x="82" y="182" text-anchor="middle" fill="#ff9eb5" font-size="12" font-weight="700">MNIST original</text>
+            <text x="82" y="198" text-anchor="middle" fill="#93a0b8" font-size="11">Descarta 2 px de borda</text>
+
+            <!-- Arrow 1 -->
+            <path d="M162 92 L212 92" stroke="#4cc9f0" stroke-width="2.5" fill="none"/>
+            <polygon points="212,86 224,92 212,98" fill="#4cc9f0"/>
+            <text x="190" y="80" text-anchor="middle" fill="#4cc9f0" font-size="11" font-family="monospace">[2:26]</text>
+
+            <!-- 24x24 -->
+            <rect x="234" y="32" width="120" height="120" rx="8" fill="#131a2e" stroke="#7b61ff" stroke-width="2"/>
+            <!-- 3x3 block grid highlight -->
+            <g stroke="#26304d" stroke-width="1">
+              <line x1="249" y1="32" x2="249" y2="152"/><line x1="264" y1="32" x2="264" y2="152"/>
+              <line x1="279" y1="32" x2="279" y2="152"/><line x1="294" y1="32" x2="294" y2="152"/>
+              <line x1="309" y1="32" x2="309" y2="152"/><line x1="324" y1="32" x2="324" y2="152"/>
+              <line x1="339" y1="32" x2="339" y2="152"/>
+              <line x1="234" y1="47" x2="354" y2="47"/><line x1="234" y1="62" x2="354" y2="62"/>
+              <line x1="234" y1="77" x2="354" y2="77"/><line x1="234" y1="92" x2="354" y2="92"/>
+              <line x1="234" y1="107" x2="354" y2="107"/><line x1="234" y1="122" x2="354" y2="122"/>
+              <line x1="234" y1="137" x2="354" y2="137"/>
+            </g>
+            <rect x="234" y="32" width="15" height="15" fill="rgba(61,220,151,.45)" stroke="#3ddc97" stroke-width="1.5"/>
+            <text x="294" y="96" text-anchor="middle" fill="#e8ecf5" font-size="16" font-weight="700" font-family="monospace">24 × 24</text>
+            <text x="294" y="182" text-anchor="middle" fill="#c3b5ff" font-size="12" font-weight="700">Região central</text>
+            <text x="294" y="198" text-anchor="middle" fill="#93a0b8" font-size="11">8×8 blocos de 3×3</text>
+
+            <!-- Arrow 2 -->
+            <path d="M366 92 L416 92" stroke="#3ddc97" stroke-width="2.5" fill="none"/>
+            <polygon points="416,86 428,92 416,98" fill="#3ddc97"/>
+            <text x="394" y="80" text-anchor="middle" fill="#3ddc97" font-size="11" font-family="monospace">mean()</text>
+
+            <!-- 8x8 -->
+            <rect x="440" y="42" width="100" height="100" rx="8" fill="rgba(61,220,151,.12)" stroke="#3ddc97" stroke-width="2.5"/>
+            <text x="490" y="90" text-anchor="middle" fill="#3ddc97" font-size="20" font-weight="800" font-family="monospace">8 × 8</text>
+            <text x="490" y="112" text-anchor="middle" fill="#e8ecf5" font-size="13" font-weight="700">64 pixels</text>
+            <text x="490" y="182" text-anchor="middle" fill="#3ddc97" font-size="12" font-weight="700">Alinhado ao mac.v</text>
+            <text x="490" y="198" text-anchor="middle" fill="#93a0b8" font-size="11">10× menos memória ROM</text>
+          </svg>
+        </div>
+        <p class="note">No <span class="mono">hardware/comum/mac.v</span>, o acumulador de 24 bits foi dimensionado exatamente para <strong>64 produtos</strong> por neurônio da camada 1.</p>
+      </div>
+
+      <div>
+        <pre><code><span class="diff-del">- def carregar(pasta=PASTA_PADRAO):</span>
+<span class="diff-add">+ def _reduzir_8x8(imagens):</span>
+<span class="diff-add">+     grade = imagens.reshape(-1, 28, 28)[:, 2:26, 2:26]</span>
+<span class="diff-add">+     return grade.reshape(-1, 8, 3, 8, 3)</span>
+<span class="diff-add">+                 .mean(axis=(2, 4)).reshape(-1, 64)</span>
+<span class="diff-add">+</span>
+<span class="diff-add">+ def carregar(pasta=PASTA_PADRAO, lado=8):</span>
+<span class="diff-add">+     if lado == 8:</span>
+<span class="diff-add">+         treino_imgs = _reduzir_8x8(treino_imgs)</span>
+<span class="diff-add">+         teste_imgs  = _reduzir_8x8(teste_imgs)</span></code></pre>
+        <div class="panel" style="margin-top: 14px;">
+          <h4 class="accent">Compatibilidade mantida</h4>
+          <p>Passar <span class="mono accent">lado=28</span> continua funcionando para comparar a acurácia em resolução completa (784 entradas) vs. versão FPGA (64 entradas).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7: DIFF 2 - MODELO.PY ==================== -->
+  <section class="slide" data-sec="diff">
+    <div class="rule"></div>
+    <div class="kicker">Parte 2 · Antes × Depois · modelo/modelo.py</div>
+    <h2>5 novos métodos na classe <span class="mono accent">Network</span></h2>
+
+    <div class="two-col">
+      <div class="panel before">
+        <h4 class="rose">Antes — Só a base matemática</h4>
+        <ul>
+          <li><span class="mono">__init__(sizes)</span> — inicializa pesos e biases</li>
+          <li><span class="mono">feedforward(a)</span> — propagação para frente</li>
+          <li><span class="mono">cost(X, Y)</span> — erro quadrático médio</li>
+          <li><span class="mono">backprop(X, Y)</span> — cálculo dos gradientes</li>
+          <li><span class="mono">update_mini_batch(...)</span> — 1 passo de ajuste</li>
+        </ul>
+        <p style="margin-top: 14px; color: #ff9eb5;">A base continuou <strong>100% preservada</strong> — nada precisou ser reescrito.</p>
+      </div>
+
+      <div class="panel after">
+        <h4 class="green">Depois — Ciclo completo de ML</h4>
+        <ul>
+          <li><span class="mono">predict(X)</span> — retorna o dígito com maior saída (<span class="mono">argmax</span>)</li>
+          <li><span class="mono">evaluate(X, y)</span> — calcula a taxa de acerto (0.0 a 1.0)</li>
+          <li><span class="mono">treinar(...)</span> — roda N épocas com embaralhamento e mini-batches</li>
+          <li><span class="mono">salvar(caminho)</span> — grava arquitetura, pesos e biases em <span class="mono">.npz</span></li>
+          <li><span class="mono">carregar(caminho)</span> — reconstrói a rede treinada do disco</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 8: DIFF 3 - TREINAR.PY & EXEMPLO.PY ==================== -->
+  <section class="slide" data-sec="diff">
+    <div class="rule"></div>
+    <div class="kicker">Parte 2 · Antes × Depois · Scripts e Documentação</div>
+    <h2>Novo <span class="mono green">treinar.py</span> e atualização do restante</h2>
+
+    <div class="two-col">
+      <div class="panel after">
+        <h4 class="green">Novo arquivo: <span class="mono">modelo/treinar.py</span></h4>
+        <p>Interface de linha de comando (<span class="mono">argparse</span>) para treinar, testar e salvar o modelo com um único comando:</p>
+        <pre style="border-left-color: var(--green);"><code>python3 modelo/treinar.py \
+  --epocas <span class="num">30</span> --lote <span class="num">32</span> --taxa <span class="num">3.0</span> \
+  --oculta <span class="num">16</span> --lado <span class="num">8</span> --semente <span class="num">42</span></code></pre>
+        <p style="margin-top: 12px;">Ao final, imprime a acurácia no teste e grava <span class="mono accent">modelo/modelo_treinado.npz</span>.</p>
+      </div>
+
+      <div>
+        <div class="panel">
+          <h4 class="accent">Ajuste em <span class="mono">modelo/exemplo.py</span></h4>
+          <pre><code><span class="diff-del">- (X_treino, Y_treino, y_treino), _ = carregar()</span>
+<span class="diff-add">+ (X_treino, Y_treino, y_treino), _ = carregar(lado=8)</span>
+...
+<span class="diff-del">- rede = Network([784, 16, 10])</span>
+<span class="diff-add">+ rede = Network([64, 16, 10])</span></code></pre>
+        </div>
+
+        <div class="panel" style="margin-top: 14px;">
+          <h4 class="amber">Documentação sincronizada</h4>
+          <ul>
+            <li><span class="mono">README.md</span> atualizado com arquitetura <span class="mono">64→16→10</span> e instruções do <span class="mono">treinar.py</span></li>
+            <li>Apostila em PDF atualizada com o conteúdo da <strong>Aula 6</strong></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 9: IMPACTO PRÁTICO ==================== -->
+  <section class="slide" data-sec="diff">
+    <div class="rule"></div>
+    <div class="kicker">Parte 2 · Antes × Depois · Resultado</div>
+    <h2>Impacto prático na execução</h2>
+
+    <div class="two-col">
+      <div class="panel before">
+        <h4 class="rose">Antes: <span class="mono">exemplo.py</span></h4>
+        <pre style="border-left-color: var(--rose);"><code>Imagem 0 (rotulo 5)
+Predicao antes do ajuste: <span class="num">1</span>
+Custo antes do ajuste:    <span class="num">1.850811</span>
+Predicao depois do ajuste:<span class="num">1</span>
+Custo depois do ajuste:   <span class="num">0.871287</span></code></pre>
+        <p style="margin-top: 10px;">Mostrava que o backprop funciona em 1 exemplo, mas não classificava o dataset.</p>
+      </div>
+
+      <div class="panel after">
+        <h4 class="green">Depois: <span class="mono">treinar.py</span></h4>
+        <pre style="border-left-color: var(--green);"><code>Treinando rede [64, 16, 10] (lote=32, taxa=3.0)...
+Epoca  1/30 | custo: 0.14.. | acuracia teste: 85.xx%
+...
+Epoca 20/30 | custo: 0.05.. | acuracia teste: <span class="str">93.66%</span>
+Epoca 30/30 | custo: 0.04.. | acuracia teste: <span class="str">~93–94%</span>
+Modelo salvo em: modelo/modelo_treinado.npz</code></pre>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="big green">93%–94%</div>
+        <div class="lbl">Acurácia em 10.000 imagens de teste (8×8)</div>
+      </div>
+      <div class="stat">
+        <div class="big accent">10,5×</div>
+        <div class="lbl">Menos parâmetros (12.730 → 1.210)</div>
+      </div>
+      <div class="stat">
+        <div class="big amber">0 deps extras</div>
+        <div class="lbl">100% construído do zero só com NumPy</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 10: MAPA DA PASTA MODELO/ ==================== -->
+  <section class="slide" data-sec="ia">
+    <div class="rule"></div>
+    <div class="kicker">Parte 3 · Explicando toda a IA</div>
+    <h2>Os 5 arquivos de <span class="mono accent">modelo/</span></h2>
+    <p class="sub">Toda a inteligência artificial do projeto está organizada em 5 scripts enxutos e sem frameworks pesados (sem PyTorch ou TensorFlow).</p>
+
+    <div class="cards-5">
+      <div class="card top-accent">
+        <span class="tag">Dados</span>
+        <h3 class="mono">mnist.py</h3>
+        <p>Baixa o MNIST, normaliza pixels, reduz para 8×8 e gera rótulos one-hot.</p>
+      </div>
+      <div class="card top-violet">
+        <span class="tag">Núcleo</span>
+        <h3 class="mono">modelo.py</h3>
+        <p>Classe <span class="mono">Network</span>: sigmoid, forward, custo, backprop, treino e <span class="mono">.npz</span>.</p>
+      </div>
+      <div class="card top-green">
+        <span class="tag">Pipeline</span>
+        <h3 class="mono">treinar.py</h3>
+        <p>CLI principal que treina 30 épocas, avalia no teste e salva os pesos.</p>
+      </div>
+      <div class="card top-amber">
+        <span class="tag">Didático</span>
+        <h3 class="mono">exemplo.py</h3>
+        <p>Demonstra 1 imagem e 1 passo de atualização com custo antes/depois.</p>
+      </div>
+      <div class="card top-rose">
+        <span class="tag">Base</span>
+        <h3 class="mono">perceptron_demo.py</h3>
+        <p>1 neurônio com degrau em imagens 5×5 (dígitos 0 e 1) das Aulas 1–5.</p>
+      </div>
+    </div>
+
+    <p class="note">Construir tudo apenas em <span class="mono">NumPy</span> garante controle total sobre cada operação matricial — essencial para replicar a mesma matemática em Verilog na FPGA.</p>
+  </section>
+
+  <!-- ==================== SLIDE 11: ETAPA 1 - MNIST.PY ==================== -->
+  <section class="slide" data-sec="ia">
+    <div class="rule"></div>
+    <div class="kicker">Parte 3 · Explicando toda a IA · 1/5 Dados</div>
+    <h2>Preparo dos dados em <span class="mono accent">mnist.py</span></h2>
+
+    <div class="two-col wide-left">
+      <div class="flow">
+        <div class="flow-step"><div class="num">1</div><p><strong>Download automático</strong> (<span class="mono">_baixar</span>): salva os 4 arquivos <span class="mono">.gz</span> em <span class="mono">modelo/dados/</span> apenas na 1ª execução.</p></div>
+        <div class="flow-step"><div class="num">2</div><p><strong>Leitura binária</strong> (<span class="mono">_ler_imagens</span> / <span class="mono">_ler_rotulos</span>): ignora o cabeçalho (<span class="mono">offset=16</span> e <span class="mono">8</span>) e divide pixels por <span class="mono">255.0</span> → faixa <span class="mono">[0.0, 1.0]</span>.</p></div>
+        <div class="flow-step"><div class="num">3</div><p><strong>Redução 8×8</strong> (<span class="mono">_reduzir_8x8</span>): recorta <span class="mono">24×24</span> central e tira média de blocos <span class="mono">3×3</span> → vetor de <strong>64 valores</strong>.</p></div>
+        <div class="flow-step"><div class="num">4</div><p><strong>One-hot & Transposição</strong>: cada dígito vira vetor de 10 posições e as matrizes são transpostas para que <strong>cada coluna seja uma imagem</strong>.</p></div>
+      </div>
+
+      <div class="panel">
+        <h4 class="accent">Formatos devolvidos por <span class="mono">carregar(lado=8)</span></h4>
+        <ul>
+          <li><span class="mono">X_treino</span>: <strong>(64, 60000)</strong> — 60 mil colunas</li>
+          <li><span class="mono">Y_treino</span>: <strong>(10, 60000)</strong> — one-hot</li>
+          <li><span class="mono">y_treino</span>: <strong>(60000,)</strong> — rótulos 0..9</li>
+          <li><span class="mono">X_teste</span>: <strong>(64, 10000)</strong> — 10 mil colunas</li>
+          <li><span class="mono">y_teste</span>: <strong>(10000,)</strong> — para acurácia</li>
+        </ul>
+        <p style="margin-top: 14px; color: var(--green);">Colocar imagens nas colunas permite multiplicar um lote inteiro de uma só vez em <span class="mono">np.dot(W, X)</span>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 12: ETAPA 2 - ARQUITETURA E FORWARD ==================== -->
+  <section class="slide" data-sec="ia">
+    <div class="rule"></div>
+    <div class="kicker">Parte 3 · Explicando toda a IA · 2/5 Arquitetura e Forward Pass</div>
+    <h2>Rede <span class="mono accent">64 → 16 → 10</span> e propagação</h2>
+
+    <div class="two-col wide-left">
+      <div>
+        <div class="svg-box">
+          <svg viewBox="0 0 600 225" xmlns="http://www.w3.org/2000/svg">
+            <!-- Connections -->
+            <g stroke="#2c3b63" stroke-width="1.2" opacity=".8">
+              <line x1="110" y1="45" x2="290" y2="55"/><line x1="110" y1="45" x2="290" y2="95"/><line x1="110" y1="45" x2="290" y2="135"/><line x1="110" y1="45" x2="290" y2="175"/>
+              <line x1="110" y1="85" x2="290" y2="55"/><line x1="110" y1="85" x2="290" y2="95"/><line x1="110" y1="85" x2="290" y2="135"/><line x1="110" y1="85" x2="290" y2="175"/>
+              <line x1="110" y1="145" x2="290" y2="55"/><line x1="110" y1="145" x2="290" y2="95"/><line x1="110" y1="145" x2="290" y2="135"/><line x1="110" y1="145" x2="290" y2="175"/>
+              <line x1="110" y1="185" x2="290" y2="55"/><line x1="110" y1="185" x2="290" y2="95"/><line x1="110" y1="185" x2="290" y2="135"/><line x1="110" y1="185" x2="290" y2="175"/>
+
+              <line x1="310" y1="55" x2="480" y2="65"/><line x1="310" y1="55" x2="480" y2="115"/><line x1="310" y1="55" x2="480" y2="165"/>
+              <line x1="310" y1="95" x2="480" y2="65"/><line x1="310" y1="95" x2="480" y2="115"/><line x1="310" y1="95" x2="480" y2="165"/>
+              <line x1="310" y1="135" x2="480" y2="65"/><line x1="310" y1="135" x2="480" y2="115"/><line x1="310" y1="135" x2="480" y2="165"/>
+              <line x1="310" y1="175" x2="480" y2="65"/><line x1="310" y1="175" x2="480" y2="115"/><line x1="310" y1="175" x2="480" y2="165"/>
+            </g>
+
+            <!-- Input layer -->
+            <text x="100" y="22" text-anchor="middle" fill="#4cc9f0" font-size="13" font-weight="800">ENTRADA (64)</text>
+            <circle cx="100" cy="45" r="11" fill="#131a2e" stroke="#4cc9f0" stroke-width="2.2"/>
+            <circle cx="100" cy="85" r="11" fill="#131a2e" stroke="#4cc9f0" stroke-width="2.2"/>
+            <text x="100" y="121" text-anchor="middle" fill="#93a0b8" font-size="18" font-weight="700">⋮</text>
+            <circle cx="100" cy="145" r="11" fill="#131a2e" stroke="#4cc9f0" stroke-width="2.2"/>
+            <circle cx="100" cy="185" r="11" fill="#131a2e" stroke="#4cc9f0" stroke-width="2.2"/>
+            <text x="100" y="213" text-anchor="middle" fill="#93a0b8" font-size="12">Pixels 8×8</text>
+
+            <!-- Hidden layer -->
+            <text x="300" y="22" text-anchor="middle" fill="#7b61ff" font-size="13" font-weight="800">OCULTA (16)</text>
+            <circle cx="300" cy="55" r="12" fill="#1a2340" stroke="#7b61ff" stroke-width="2.4"/>
+            <circle cx="300" cy="95" r="12" fill="#1a2340" stroke="#7b61ff" stroke-width="2.4"/>
+            <circle cx="300" cy="135" r="12" fill="#1a2340" stroke="#7b61ff" stroke-width="2.4"/>
+            <circle cx="300" cy="175" r="12" fill="#1a2340" stroke="#7b61ff" stroke-width="2.4"/>
+            <text x="300" y="213" text-anchor="middle" fill="#93a0b8" font-size="12">Sigmoid</text>
+
+            <!-- Output layer -->
+            <text x="490" y="22" text-anchor="middle" fill="#3ddc97" font-size="13" font-weight="800">SAÍDA (10)</text>
+            <circle cx="490" cy="65" r="12" fill="#131a2e" stroke="#3ddc97" stroke-width="2.4"/>
+            <circle cx="490" cy="115" r="12" fill="#131a2e" stroke="#3ddc97" stroke-width="2.4"/>
+            <circle cx="490" cy="165" r="12" fill="#131a2e" stroke="#3ddc97" stroke-width="2.4"/>
+            <text x="514" y="69" fill="#93a0b8" font-size="12" font-family="monospace">0</text>
+            <text x="514" y="119" fill="#93a0b8" font-size="12" font-family="monospace">⋮</text>
+            <text x="514" y="169" fill="#93a0b8" font-size="12" font-family="monospace">9</text>
+            <text x="490" y="213" text-anchor="middle" fill="#93a0b8" font-size="12">argmax → dígito</text>
+
+            <!-- Matrix badges -->
+            <rect x="148" y="8" width="104" height="22" rx="6" fill="#131a2e" stroke="#26304d"/>
+            <text x="200" y="23" text-anchor="middle" fill="#ffd166" font-size="11" font-family="monospace">W₀(16×64)+b₀</text>
+            <rect x="345" y="8" width="104" height="22" rx="6" fill="#131a2e" stroke="#26304d"/>
+            <text x="397" y="23" text-anchor="middle" fill="#ffd166" font-size="11" font-family="monospace">W₁(10×16)+b₁</text>
+          </svg>
+        </div>
+
+        <div class="formula" style="margin-top: 14px;">
+          z = W·a + b &nbsp;&nbsp;|&nbsp;&nbsp; σ(z) = 1 / (1 + e<sup>−z</sup>)
+        </div>
+      </div>
+
+      <div>
+        <pre style="margin-top: 0;"><code><span class="kw">def</span> <span class="fn">feedforward</span>(self, a):
+    <span class="kw">for</span> b, w <span class="kw">in</span> zip(self.biases, self.weights):
+        a = <span class="fn">sigmoid</span>(np.<span class="fn">dot</span>(w, a) + b)
+    <span class="kw">return</span> a</code></pre>
+
+        <div class="panel" style="margin-top: 14px;">
+          <h4 class="amber">Contagem exata de parâmetros</h4>
+          <ul>
+            <li>Camada 1: <span class="mono">16×64 = 1.024</span> pesos + <span class="mono">16</span> biases</li>
+            <li>Camada 2: <span class="mono">10×16 = 160</span> pesos + <span class="mono">10</span> biases</li>
+            <li>Total: <strong>1.184 pesos + 26 biases = 1.210 parâmetros</strong></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 13: ETAPA 3 - COST, BACKPROP E GRADIENTE ==================== -->
+  <section class="slide" data-sec="ia">
+    <div class="rule"></div>
+    <div class="kicker">Parte 3 · Explicando toda a IA · 3/5 Aprendizado</div>
+    <h2>Como a rede aprende: Custo e <span class="violet">Backpropagation</span></h2>
+
+    <div class="cards-3">
+      <div class="card top-amber">
+        <span class="tag">1 · Medir o erro</span>
+        <h3 class="mono">cost(X, Y)</h3>
+        <p>Erro quadrático médio (MSE) entre a saída da rede e o rótulo one-hot:</p>
+        <div class="formula" style="font-size: clamp(13px, 1.15vw, 18px); margin-top: 12px;">C = ½ · média( Σ (a − Y)² )</div>
+      </div>
+
+      <div class="card top-violet">
+        <span class="tag">2 · Propagar o erro</span>
+        <h3 class="mono">backprop(X, Y)</h3>
+        <p>Aplica a <strong>regra da cadeia</strong> da saída até a entrada:</p>
+        <div class="formula" style="font-size: clamp(12px, 1.05vw, 16px); margin-top: 12px;">δ<sub>L</sub> = (a<sub>L</sub> − Y) ⊙ σ'(z<sub>L</sub>)<br>δ<sub>l</sub> = (W<sub>l+1</sub>ᵀ δ<sub>l+1</sub>) ⊙ σ'(z<sub>l</sub>)</div>
+      </div>
+
+      <div class="card top-green">
+        <span class="tag">3 · Ajustar pesos</span>
+        <h3 class="mono">update_mini_batch()</h3>
+        <p>Move pesos e biases contra o gradiente (média do lote):</p>
+        <div class="formula" style="font-size: clamp(12.5px, 1.1vw, 17px); margin-top: 12px;">W ← W − (η / m) · ∇W<br>b ← b − (η / m) · ∇b</div>
+      </div>
+    </div>
+
+    <pre><code><span class="cm"># Trecho central do backprop em modelo/modelo.py</span>
+delta = (ativacoes[<span class="num">-1</span>] - Y) * <span class="fn">sigmoid_derivada</span>(zs[<span class="num">-1</span>])      <span class="cm"># erro na camada de saída</span>
+nabla_w[<span class="num">-1</span>] = np.<span class="fn">dot</span>(delta, ativacoes[<span class="num">-2</span>].T)                <span class="cm"># gradiente dos pesos W₁</span>
+<span class="kw">for</span> camada <span class="kw">in</span> range(<span class="num">2</span>, self.num_layers):
+    delta = np.<span class="fn">dot</span>(self.weights[-camada + <span class="num">1</span>].T, delta) * <span class="fn">sigmoid_derivada</span>(zs[-camada])</code></pre>
+  </section>
+
+  <!-- ==================== SLIDE 14: ETAPA 4 - TREINAMENTO POR ÉPOCAS ==================== -->
+  <section class="slide" data-sec="ia">
+    <div class="rule"></div>
+    <div class="kicker">Parte 3 · Explicando toda a IA · 4/5 Treinamento</div>
+    <h2>Laço de treinamento em <span class="mono green">treinar()</span></h2>
+
+    <div class="two-col wide-left">
+      <div class="flow">
+        <div class="flow-step"><div class="num">1</div><p><strong>Embaralha</strong> as 60.000 imagens de treino a cada época (<span class="mono">rng.permutation</span>) para evitar viés de ordem.</p></div>
+        <div class="flow-step"><div class="num">2</div><p><strong>Divide em mini-batches</strong> de 32 imagens (1.875 atualizações de peso por época).</p></div>
+        <div class="flow-step"><div class="num">3</div><p>Chama <span class="mono accent">update_mini_batch()</span> com taxa <span class="mono">η = 3.0</span> em cada lote.</p></div>
+        <div class="flow-step"><div class="num">4</div><p><strong>Monitora o progresso</strong>: calcula custo no treino e acurácia nas 10.000 imagens de teste, guardando no <span class="mono">historico</span>.</p></div>
+      </div>
+
+      <div class="panel">
+        <h4 class="amber">Hiperparâmetros padrão (<span class="mono">treinar.py</span>)</h4>
+        <ul>
+          <li><span class="mono">--epocas 30</span> — passagens completas no dataset</li>
+          <li><span class="mono">--lote 32</span> — equilíbrio velocidade × estabilidade</li>
+          <li><span class="mono">--taxa 3.0</span> — passo adequado para sigmoid + MSE</li>
+          <li><span class="mono">--oculta 16</span> — 16 neurônios na camada oculta</li>
+          <li><span class="mono">--lado 8</span> — entrada 8×8 (64 pixels)</li>
+          <li><span class="mono">--semente 42</span> — garante reprodutibilidade</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 15: ETAPA 5 - AVALIAÇÃO E PERSISTÊNCIA ==================== -->
+  <section class="slide" data-sec="ia">
+    <div class="rule"></div>
+    <div class="kicker">Parte 3 · Explicando toda a IA · 5/5 Inferência e Salvamento</div>
+    <h2>Predição, avaliação e persistência (<span class="mono accent">.npz</span>)</h2>
+
+    <div class="two-col">
+      <div class="panel">
+        <h4 class="accent">Inferência e Métrica</h4>
+        <pre style="margin-top: 8px;"><code><span class="kw">def</span> <span class="fn">predict</span>(self, X):
+    <span class="kw">return</span> np.<span class="fn">argmax</span>(self.<span class="fn">feedforward</span>(X), axis=<span class="num">0</span>)
+
+<span class="kw">def</span> <span class="fn">evaluate</span>(self, X, y):
+    <span class="kw">return</span> float(np.<span class="fn">mean</span>(self.<span class="fn">predict</span>(X) == y))</code></pre>
+        <p style="margin-top: 12px;">A saída tem 10 probabilidades (0 a 9). O <span class="mono">argmax</span> escolhe o neurônio vencedor — operação que na FPGA será feita pelo módulo <span class="mono amber">argmax.v</span>.</p>
+      </div>
+
+      <div class="panel">
+        <h4 class="green">Salvando para a próxima etapa</h4>
+        <pre style="margin-top: 8px; border-left-color: var(--green);"><code><span class="cm"># Conteúdo de modelo/modelo_treinado.npz</span>
+sizes : [<span class="num">64</span>, <span class="num">16</span>, <span class="num">10</span>]
+w_0   : float64 (<span class="num">16</span>, <span class="num">64</span>)
+b_0   : float64 (<span class="num">16</span>, <span class="num">1</span>)
+w_1   : float64 (<span class="num">10</span>, <span class="num">16</span>)
+b_1   : float64 (<span class="num">10</span>, <span class="num">1</span>)</code></pre>
+        <p style="margin-top: 12px;">Com <span class="mono">Network.carregar()</span>, o script de quantização não precisará treinar a rede novamente — basta ler o <span class="mono">.npz</span>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 16: PONTE PARA HARDWARE E PRÓXIMOS PASSOS ==================== -->
+  <section class="slide" data-sec="ia">
+    <div class="rule"></div>
+    <div class="kicker">Encerramento · Ponte IA → FPGA</div>
+    <h2>Como a IA se conecta ao hardware</h2>
+    <p class="sub">Agora que temos a rede <span class="mono accent">[64, 16, 10]</span> treinada (~93–94%) e o <span class="mono accent">mac.v</span> validado, o caminho até a placa Altera DE1 está traçado:</p>
+
+    <div class="cards-4">
+      <div class="card top-green">
+        <span class="tag">Passo 1 · IA</span>
+        <h3>Quantização int8</h3>
+        <p>Converter <span class="mono">w_0, b_0, w_1, b_1</span> de <span class="mono">float64</span> para inteiros de 8 bits e medir a acurácia quantizada.</p>
+      </div>
+      <div class="card top-accent">
+        <span class="tag">Passo 2 · Exportação</span>
+        <h3>ROMs & LUT Sigmoid</h3>
+        <p>Gerar tabelas de pesos, biases, imagens e aproximação da sigmoid para memória da FPGA.</p>
+      </div>
+      <div class="card top-violet">
+        <span class="tag">Passo 3 · Verilog</span>
+        <h3>Sequencial × Paralela</h3>
+        <p>Concluir FSM sequencial (<span class="mono">controle_seq</span>) e construir a versão parcialmente paralela.</p>
+      </div>
+      <div class="card top-amber">
+        <span class="tag">Passo 4 · Artigo</span>
+        <h3>Medição na DE1</h3>
+        <p>Comparar acurácia, LEs, DSPs, Fmax, latência e consumo de energia em <span class="mono">resultados/</span>.</p>
+      </div>
+    </div>
+
+    <p style="margin-top: 30px; text-align: center; font-size: clamp(22px, 2.2vw, 36px); font-weight: 800;">
+      Obrigado! <span class="accent">Perguntas?</span>
+    </p>
+  </section>
+
+</main>
+
+<div id="bar"></div>
+<div class="hud">
+  <div class="sec-tabs">
+    <button class="sec-tab active" data-target="recap" onclick="go(0)">1. Recap</button>
+    <button class="sec-tab" data-target="diff" onclick="go(4)">2. Antes × Depois</button>
+    <button class="sec-tab" data-target="ia" onclick="go(9)">3. Código da IA</button>
+  </div>
+  <div class="hud-nav">
+    <button id="prev">← Anterior</button>
+    <span id="counter">1 / 16</span>
+    <button id="next">Próximo →</button>
+  </div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const tabs = Array.from(document.querySelectorAll('.sec-tab'));
+  const counter = document.getElementById('counter');
+  const bar = document.getElementById('bar');
+  let current = 0;
+
+  function render() {
+    slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+    bar.style.width = ((current + 1) / slides.length * 100) + '%';
+
+    const sec = slides[current].dataset.sec;
+    tabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.target === sec));
+
+    history.replaceState(null, '', '#' + (current + 1));
+  }
+
+  function go(index) {
+    current = Math.max(0, Math.min(slides.length - 1, index));
+    render();
+  }
+
+  document.getElementById('next').addEventListener('click', () => go(current + 1));
+  document.getElementById('prev').addEventListener('click', () => go(current - 1));
+
+  window.addEventListener('keydown', (event) => {
+    const next = ['ArrowRight', 'ArrowDown', 'PageDown', ' '];
+    const prev = ['ArrowLeft', 'ArrowUp', 'PageUp'];
+    if (next.includes(event.key)) { event.preventDefault(); go(current + 1); }
+    else if (prev.includes(event.key)) { event.preventDefault(); go(current - 1); }
+    else if (event.key === 'Home') { event.preventDefault(); go(0); }
+    else if (event.key === 'End') { event.preventDefault(); go(slides.length - 1); }
+  });
+
+  const fromHash = parseInt(location.hash.replace('#', ''), 10);
+  if (!isNaN(fromHash)) current = Math.max(0, Math.min(slides.length - 1, fromHash - 1));
+  render();
+</script>
+</body>
+</html>
