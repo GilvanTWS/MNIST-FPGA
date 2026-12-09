@@ -1,0 +1,50 @@
+# =============================================================================
+# Projeto Quartus II 13.0 SP1 - Arquitetura PARCIALMENTE PARALELA
+# Placa: Terasic DE1 - FPGA Cyclone II EP2C20F484C7
+# Caminhos relativos a esta pasta (hardware/paralelo/quartus/)
+# =============================================================================
+
+# ---- Dispositivo ------------------------------------------------------------
+set_global_assignment -name FAMILY "Cyclone II"
+set_global_assignment -name DEVICE EP2C20F484C7
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION "13.0 SP1"
+set_global_assignment -name LAST_QUARTUS_VERSION "13.0 SP1"
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name NUM_PARALLEL_PROCESSORS ALL
+
+# ---- Topo e numero de PEs ---------------------------------------------------
+set_global_assignment -name TOP_LEVEL_ENTITY top_par
+# Numero de PEs: 1, 2, 4, 8 ou 16 (precisa existir hardware/memorias/pesos_pXX.hex)
+set_parameter -name P 4
+# Latencia das ROMs: 1 (so o registrador de entrada do M4K) ou 2 (com o de saida)
+set_parameter -name LAT 1
+# Deslocamento antes da LUT de ativacao: depende da escala do modelo.
+# 9 e o valor das memorias sinteticas de teste; ajustar quando o modelo ficar pronto.
+set_parameter -name D_ATIV 9
+
+# ---- Arquivos de projeto ----------------------------------------------------
+# Modulos compartilhados com a arquitetura sequencial
+set_global_assignment -name VERILOG_FILE ../../comum/mac.v
+set_global_assignment -name VERILOG_FILE ../../comum/rom_sinc.v
+set_global_assignment -name VERILOG_FILE ../../comum/ativacao.v
+set_global_assignment -name VERILOG_FILE ../../comum/argmax.v
+set_global_assignment -name VERILOG_FILE ../../comum/hex7seg.v
+# Modulos da arquitetura paralela
+set_global_assignment -name VERILOG_FILE ../controle_par.v
+set_global_assignment -name VERILOG_FILE ../rede_par.v
+set_global_assignment -name VERILOG_FILE ../top_par.v
+# Restricoes de tempo
+set_global_assignment -name SDC_FILE rede_par.sdc
+
+# ---- Pinos ------------------------------------------------------------------
+# So o clock esta aqui. Os demais (KEY, SW, LEDR, HEX0..HEX3) vem do arquivo da
+# Terasic: Assignments -> Import Assignments -> DE1_pin_assignments.csv
+# (os nomes das portas do top_par.v ja seguem esse arquivo).
+set_location_assignment PIN_L1 -to CLOCK_50
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"
+set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
+set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
+set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
+set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top

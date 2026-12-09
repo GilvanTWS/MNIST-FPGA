@@ -1,0 +1,6 @@
+QUARTUS_VERSION = "13.0"
+DATE = "09:30:00  December 08, 2026"
+
+# Revisions
+
+PROJECT_REVISION = "rede_par"

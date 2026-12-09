@@ -1,0 +1,9 @@
+{
+    "verilog.linting.linter": "verilator",
+    "verilog.linting.verilator.arguments": "--timing -Wall -Ihardware/comum",
+    "verilog.linting.verilator.runAtFileLocation": false,
+    "files.associations": {
+        "*.v": "verilog",
+        "*.vh": "verilog"
+    }
+}

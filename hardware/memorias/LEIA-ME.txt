@@ -1,0 +1,4 @@
+Conteudo SINTETICO, gerado por testes/gerar_memorias_teste.py
+(semente 2026, 1000 imagens, D_ATIV = 9).
+Serve para testar o circuito; nao e uma rede treinada.
+O script do modelo vai substituir estes arquivos, no mesmo formato.
