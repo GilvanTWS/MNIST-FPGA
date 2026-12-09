@@ -6,14 +6,16 @@
 // de 7 segmentos do digito esperado (rotulos_placa.hex), alem dos LEDs.
 // Com as memorias sinteticas, os digitos esperados sao 0, 1, ..., 9.
 //
-// Rodar de dentro da pasta hardware/paralelo/quartus/ (onde o caminho
-// "../../memorias/" do topo e valido), ou ajustar o caminho no topo.
+// Rodar de dentro da pasta testes/ (CAMINHO aponta para hardware/memorias/).
 // Saida esperada: "RESULTADO: TODOS OS TESTES PASSARAM"
 // =============================================================================
 `timescale 1ns/1ps
 
 module tb_top_par;
-    parameter P = 4;
+    parameter P       = 4;
+    parameter LAT     = 1;
+    parameter D_ATIV  = 9;
+    parameter CAMINHO = "../hardware/memorias/";
 
     reg        clk;
     reg  [3:0] KEY;
@@ -21,7 +23,7 @@ module tb_top_par;
     wire [9:0] LEDR;
     wire [6:0] HEX0, HEX1, HEX2, HEX3;
 
-    top_par #(.P(P)) uut (
+    top_par #(.P(P), .LAT(LAT), .D_ATIV(D_ATIV), .CAMINHO(CAMINHO)) uut (
         .CLOCK_50(clk), .KEY(KEY), .SW(SW), .LEDR(LEDR),
         .HEX0(HEX0), .HEX1(HEX1), .HEX2(HEX2), .HEX3(HEX3)
     );
@@ -31,7 +33,7 @@ module tb_top_par;
 
     reg [6:0] padrao [0:9];
     reg [3:0] esp    [0:9];
-    initial $readmemh("../../memorias/rotulos_placa.hex", esp);
+    initial $readmemh({CAMINHO, "rotulos_placa.hex"}, esp);
     initial begin
         padrao[0] = 7'b1000000; padrao[1] = 7'b1111001; padrao[2] = 7'b0100100;
         padrao[3] = 7'b0110000; padrao[4] = 7'b0011001; padrao[5] = 7'b0010010;

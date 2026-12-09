@@ -18,7 +18,7 @@
 // Para mudar o numero de PEs: parametro P abaixo (1, 2, 4, 8 ou 16), ou
 // Assignments -> Settings -> Default Parameters no Quartus.
 // Enquanto o modelo nao fica pronto, hardware/memorias/ tem dados sinteticos
-// (testes/gerar_memorias_teste.py): o display mostra o digito que o circuito
+// (testes/gerar_memorias_teste.py ou modelo/exportar_par.py): o display mostra o digito que o circuito
 // calcula para eles, nao um digito manuscrito de verdade.
 // =============================================================================
 `timescale 1ns/1ps
@@ -26,7 +26,11 @@
 module top_par #(
     parameter P      = 4,
     parameter LAT    = 1,
-    parameter D_ATIV = 9
+    parameter D_ATIV = 9,
+    // Pasta dos .hex, relativa a pasta de onde a ferramenta roda.
+    // Quartus: hardware/paralelo/quartus/ -> "../../memorias/" (padrao)
+    // ModelSim/Icarus a partir de testes/ -> "../hardware/memorias/"
+    parameter CAMINHO = "../../memorias/"
 ) (
     input  wire       CLOCK_50,
     input  wire [3:0] KEY,
@@ -70,7 +74,7 @@ module top_par #(
 
     rede_par #(
         .P(P), .LAT(LAT), .D_ATIV(D_ATIV), .N_IMG(10), .LARG_SEL(4), .LARG_END_IMG(10),
-        .CAMINHO("../../memorias/"), .ARQ_IMAGENS("imagens_placa.hex")
+        .CAMINHO(CAMINHO), .ARQ_IMAGENS("imagens_placa.hex")
     ) u_rede (
         .clk(clk), .rst(rst), .iniciar(iniciar), .sel_imagem(sel),
         .pronto(pronto), .digito(digito), .ciclos(ciclos), .pontuacoes(pontuacoes)
@@ -79,7 +83,7 @@ module top_par #(
     // ---- rotulo correto de cada imagem da placa ----
     wire [3:0] rotulo;
     rom_sinc #(.LARGURA(4), .PROFUNDIDADE(10), .LARG_END(4), .LATENCIA(1),
-               .ARQUIVO("../../memorias/rotulos_placa.hex"))
+               .ARQUIVO({CAMINHO, "rotulos_placa.hex"}))
         u_rotulos (.clk(clk), .endereco(sel), .dado(rotulo));
 
     // ---- saidas ----

@@ -9,7 +9,8 @@
 #   python gerar_memorias_teste.py
 #
 # Para outro numero de PEs, edite as variaveis abaixo (P = 1, 2, 4, 8 ou 16).
-# D_ATIV precisa ser o mesmo usado em gerar_memorias_teste.py (padrao 9).
+# D_ATIV precisa ser o mesmo das memorias: 9 nas sinteticas; com a rede treinada,
+# o valor de hardware/memorias/params.txt (impresso por modelo/exportar_par.py).
 #
 # Resultado esperado no Transcript: "RESULTADO: TODOS OS TESTES PASSARAM"
 # =============================================================================

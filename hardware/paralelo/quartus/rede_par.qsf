@@ -19,7 +19,8 @@ set_parameter -name P 4
 # Latencia das ROMs: 1 (so o registrador de entrada do M4K) ou 2 (com o de saida)
 set_parameter -name LAT 1
 # Deslocamento antes da LUT de ativacao: depende da escala do modelo.
-# 9 e o valor das memorias sinteticas de teste; ajustar quando o modelo ficar pronto.
+# 9 e o valor das memorias sinteticas de teste. Com a rede treinada, usar o valor
+# impresso por modelo/exportar_par.py (tambem gravado em hardware/memorias/params.txt).
 set_parameter -name D_ATIV 9
 
 # ---- Arquivos de projeto ----------------------------------------------------

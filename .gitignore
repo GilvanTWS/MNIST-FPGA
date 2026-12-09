@@ -39,3 +39,6 @@ modelo/dados/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Saida do teste da exportacao com a base digits (testes/teste_exportacao_digits.py)
+testes/saida_digits/
