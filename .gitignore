@@ -29,9 +29,11 @@ modelsim.ini
 
 # ---- Python ----
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 .ipynb_checkpoints/
+modelo/dados/
+.pytest_cache/
 
 # ---- Sistema ----
 .DS_Store

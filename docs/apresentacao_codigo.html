@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MNIST-FPGA — Código do modelo de IA</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0b1020;
+    --panel: #131a2e;
+    --panel-2: #1a2340;
+    --accent: #4cc9f0;
+    --accent-2: #7b61ff;
+    --green: #3ddc97;
+    --amber: #ffd166;
+    --text: #e8ecf5;
+    --muted: #93a0b8;
+    --line: #26304d;
+  }
+
+  html, body {
+    height: 100%;
+    background: radial-gradient(circle at 15% 10%, #16224a 0%, var(--bg) 45%, #070a14 100%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    overflow: hidden;
+  }
+
+  #deck { position: relative; height: 100vh; width: 100vw; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 5.5vh 7vw 10vh;
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+    transition: opacity .35s ease, transform .35s ease;
+    overflow-y: auto;
+  }
+
+  .slide.active { opacity: 1; transform: none; pointer-events: auto; }
+
+  .kicker {
+    font-size: clamp(15px, 1.35vw, 22px);
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 800;
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    font-size: clamp(42px, 6vw, 92px);
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 22px;
+  }
+
+  h2 {
+    font-size: clamp(34px, 4.4vw, 66px);
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    margin-bottom: 18px;
+  }
+
+  h2 .n {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    margin-right: 16px;
+  }
+
+  .sub {
+    font-size: clamp(21px, 2.1vw, 34px);
+    color: var(--muted);
+    line-height: 1.45;
+    max-width: 65ch;
+  }
+
+  .accent { color: var(--accent); }
+  .violet { color: var(--accent-2); }
+  .green { color: var(--green); }
+  .amber { color: var(--amber); }
+  .mono { font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace; }
+
+  ul.clean { list-style: none; margin-top: 28px; display: grid; gap: 18px; }
+
+  ul.clean li {
+    position: relative;
+    padding-left: 38px;
+    font-size: clamp(20px, 1.95vw, 30px);
+    line-height: 1.4;
+    color: var(--text);
+  }
+
+  ul.clean li::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: .5em;
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    transform: rotate(45deg);
+  }
+
+  ul.clean li span.dim { color: var(--muted); }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 36px; }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 30px 28px;
+  }
+
+  .card .tag {
+    display: inline-block;
+    font-size: clamp(14px, 1.15vw, 19px);
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+
+  .card h3 {
+    font-size: clamp(23px, 2.2vw, 34px);
+    margin-bottom: 12px;
+    line-height: 1.2;
+  }
+
+  .card p {
+    font-size: clamp(18px, 1.6vw, 26px);
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  pre {
+    margin-top: 26px;
+    background: #060a15;
+    border: 1px solid var(--line);
+    border-left: 5px solid var(--accent);
+    border-radius: 14px;
+    padding: 26px 30px;
+    overflow-x: auto;
+  }
+
+  code {
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+    font-size: clamp(18px, 1.75vw, 28px);
+    line-height: 1.55;
+    color: #d7e2ff;
+  }
+
+  .kw { color: #ff8fab; }
+  .fn { color: #4cc9f0; }
+  .str { color: #3ddc97; }
+  .num { color: #ffd166; }
+  .cm { color: #6e7d99; }
+
+  .formula {
+    margin-top: 28px;
+    text-align: center;
+    font-size: clamp(26px, 2.8vw, 46px);
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: var(--text);
+    letter-spacing: .02em;
+  }
+
+  .formula .op { color: var(--accent); }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 34px;
+    align-items: start;
+    margin-top: 26px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 28px 30px;
+  }
+
+  .panel h4 {
+    font-size: clamp(21px, 1.9vw, 30px);
+    margin-bottom: 16px;
+  }
+
+  .panel p, .panel li {
+    font-size: clamp(18px, 1.65vw, 26px);
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .panel ul { list-style: none; display: grid; gap: 12px; }
+
+  .panel li { padding-left: 26px; position: relative; }
+  .panel li::before {
+    content: "›";
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-weight: 800;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 30px;
+    font-size: clamp(18px, 1.65vw, 27px);
+  }
+
+  th, td {
+    text-align: left;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  th {
+    color: var(--accent);
+    font-size: clamp(15px, 1.3vw, 21px);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+
+  td:first-child { color: var(--muted); }
+
+  .flow {
+    display: grid;
+    gap: 16px;
+    margin-top: 30px;
+  }
+
+  .flow-step {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px 26px;
+  }
+
+  .flow-step .num {
+    flex: 0 0 auto;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: clamp(20px, 1.7vw, 26px);
+    color: #06101f;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+
+  .flow-step p { font-size: clamp(19px, 1.7vw, 27px); line-height: 1.3; }
+  .flow-step span.dim { color: var(--muted); }
+
+  .note {
+    margin-top: 30px;
+    font-size: clamp(18px, 1.6vw, 26px);
+    color: var(--amber);
+    border-left: 5px solid var(--amber);
+    padding-left: 22px;
+    line-height: 1.4;
+  }
+
+  .rule {
+    position: absolute;
+    top: 0;
+    left: 7vw;
+    right: 7vw;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--line), transparent);
+  }
+
+  .hud {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 8vh;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 7vw;
+    background: linear-gradient(180deg, transparent, rgba(7,10,20,.92));
+    z-index: 10;
+  }
+
+  .hud button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: clamp(18px, 1.5vw, 24px);
+    font-weight: 700;
+    padding: 12px 24px;
+    cursor: pointer;
+    transition: border-color .2s, transform .1s;
+  }
+
+  .hud button:hover { border-color: var(--accent); }
+  .hud button:active { transform: scale(.97); }
+
+  #counter {
+    font-size: clamp(17px, 1.4vw, 22px);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #bar {
+    position: fixed;
+    bottom: 8vh;
+    left: 0;
+    height: 4px;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width .3s ease;
+    z-index: 11;
+  }
+
+  @media (max-width: 900px) {
+    .cards { grid-template-columns: 1fr; }
+    .two-col { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="deck">
+
+  <!-- 1 -->
+  <section class="slide active">
+    <div class="rule"></div>
+    <div class="kicker">Apresentação de código</div>
+    <h1>Do perceptron à<br><span class="accent">rede neural</span></h1>
+    <p class="sub">O que foi feito nos três arquivos de código do modelo de IA:<br>
+      <span class="mono accent">modelo/modelo.py</span> ·
+      <span class="mono accent">modelo/mnist.py</span> ·
+      <span class="mono accent">modelo/exemplo.py</span>
+    </p>
+    <p class="sub" style="margin-top:26px; font-size: clamp(18px,1.6vw,26px);">
+      Use as setas ← → ou os botões para navegar
+    </p>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">Visão geral</div>
+    <h2>Três arquivos, três papéis</h2>
+    <div class="cards">
+      <div class="card">
+        <span class="tag">O cérebro</span>
+        <h3 class="mono">modelo.py</h3>
+        <p>A classe <b>Network</b>: pesos, forward pass, custo, backpropagation e atualização.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Os dados</span>
+        <h3 class="mono">mnist.py</h3>
+        <p>Baixa e lê o MNIST real: imagens 28×28, normalização e rótulos one-hot.</p>
+      </div>
+      <div class="card">
+        <span class="tag">A prova</span>
+        <h3 class="mono">exemplo.py</h3>
+        <p>Junta tudo: pega uma imagem, roda a rede, mede o custo e faz um ajuste.</p>
+      </div>
+    </div>
+    <p class="note">Antes existia só o <span class="mono">__init__</span> da classe. O <span class="mono">modelo.py</span> foi o arquivo que mais evoluiu.</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">1 · modelo/mnist.py</div>
+    <h2>Trazer o MNIST para dentro do projeto</h2>
+    <ul class="clean">
+      <li>Baixa os 4 arquivos do MNIST automaticamente <span class="dim">(só na primeira vez)</span></li>
+      <li>Descompacta e lê com <span class="mono accent">NumPy</span></li>
+      <li>Transforma cada imagem 28×28 em um vetor de <b>784</b> pixels</li>
+      <li>Normaliza os pixels de <span class="mono">0–255</span> para <span class="mono">0–1</span></li>
+      <li>Converte o rótulo em <b>one-hot</b> (10 posições)</li>
+    </ul>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">1 · modelo/mnist.py</div>
+    <h2>As funções principais</h2>
+    <div class="two-col">
+      <div class="panel">
+        <h4 class="accent mono">_ler_imagens()</h4>
+        <p>Lê o arquivo e já devolve a matriz pronta:</p>
+        <pre style="margin-top:18px; padding:18px 20px;"><code>dados.reshape(<span class="num">-1</span>, <span class="num">28</span> * <span class="num">28</span>)
+     / <span class="num">255.0</span></code></pre>
+      </div>
+      <div class="panel">
+        <h4 class="accent mono">_one_hot()</h4>
+        <p>O rótulo <span class="mono">5</span> vira:</p>
+        <pre style="margin-top:18px; padding:18px 20px;"><code>[<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">1</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">0</span>]</code></pre>
+      </div>
+    </div>
+    <p class="note">A função <span class="mono">carregar()</span> devolve <b>treino</b> e <b>teste</b>, cada um com imagens, rótulos one-hot e rótulos originais.</p>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">2 · modelo/modelo.py</div>
+    <h2>O que a classe Network ganhou</h2>
+    <div class="two-col">
+      <div class="panel">
+        <h4 class="green">Antes</h4>
+        <ul>
+          <li class="mono">__init__</li>
+          <li><span class="dim">só criava pesos e bias</span></li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h4 class="accent">Depois</h4>
+        <ul>
+          <li class="mono">feedforward</li>
+          <li class="mono">cost</li>
+          <li class="mono">backprop</li>
+          <li class="mono">update_mini_batch</li>
+        </ul>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:30px;">Mais duas funções fora da classe: <span class="mono accent">sigmoid</span> e <span class="mono accent">sigmoid_derivada</span> — a ativação que pode ser derivada.</p>
+  </section>
+
+  <!-- 6 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">2 · modelo/modelo.py · feedforward</div>
+    <h2>A conta que a rede faz</h2>
+    <div class="formula">z <span class="op">=</span> W·x <span class="op">+</span> b</div>
+    <div class="formula" style="margin-top:10px;">a <span class="op">=</span> sigmoid(z)</div>
+    <pre><code><span class="kw">def</span> <span class="fn">feedforward</span>(self, a):
+    <span class="kw">for</span> b, w <span class="kw">in</span> zip(self.biases, self.weights):
+        a = <span class="fn">sigmoid</span>(np.<span class="fn">dot</span>(w, a) + b)
+    <span class="kw">return</span> a</code></pre>
+    <p class="sub" style="margin-top:22px;">Passa por todas as camadas: <span class="mono">784 → 16 → 10</span>. Cada uma aplica a soma ponderada e a sigmoid.</p>
+  </section>
+
+  <!-- 7 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">2 · modelo/modelo.py · custo e backprop</div>
+    <h2>Medir o erro e aprender com ele</h2>
+    <div class="two-col">
+      <div class="panel">
+        <h4 class="amber mono">cost()</h4>
+        <p>Erro quadrático médio entre a saída da rede e o rótulo correto.</p>
+        <div class="formula" style="font-size:clamp(20px,2vw,34px); margin-top:18px;">C = ½ · média( (a − y)² )</div>
+      </div>
+      <div class="panel">
+        <h4 class="violet mono">backprop()</h4>
+        <p>Volta da saída para a entrada calculando o <b>gradiente</b> de cada peso e bias pela regra da cadeia.</p>
+      </div>
+    </div>
+    <p class="note">É o que o perceptron não tinha: em vez de um ajuste simples, a rede descobre a contribuição de <b>cada</b> peso no erro.</p>
+  </section>
+
+  <!-- 8 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">2 · modelo/modelo.py · atualização</div>
+    <h2>Gradiente descendente</h2>
+    <div class="formula">w <span class="op">←</span> w <span class="op">−</span> taxa · ∇w</div>
+    <div class="formula" style="margin-top:10px;">b <span class="op">←</span> b <span class="op">−</span> taxa · ∇b</div>
+    <pre><code><span class="kw">def</span> <span class="fn">update_mini_batch</span>(self, X, Y, taxa):
+    nabla_b, nabla_w = self.<span class="fn">backprop</span>(X, Y)
+    self.weights = [w - (taxa / tamanho) * nw <span class="kw">for</span> ...]
+    self.biases  = [b - (taxa / tamanho) * nb <span class="kw">for</span> ...]</code></pre>
+    <p class="sub" style="margin-top:22px;">O sinal de <b>menos</b> faz andar contra o gradiente — na direção de diminuir o erro.</p>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">3 · modelo/exemplo.py</div>
+    <h2>Juntando as peças</h2>
+    <div class="flow">
+      <div class="flow-step"><div class="num">1</div><p>Carrega o MNIST e escolhe <b>uma</b> imagem <span class="dim">(índice 0)</span></p></div>
+      <div class="flow-step"><div class="num">2</div><p>Cria a rede <span class="mono accent">Network([784, 16, 10])</span></p></div>
+      <div class="flow-step"><div class="num">3</div><p>Roda o <span class="mono">feedforward</span> e mostra a <b>predição</b> e o <b>custo</b> iniciais</p></div>
+      <div class="flow-step"><div class="num">4</div><p>Faz <b>uma</b> atualização com <span class="mono">update_mini_batch</span></p></div>
+      <div class="flow-step"><div class="num">5</div><p>Recalcula a predição e o custo para mostrar que <b>o erro caiu</b></p></div>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">3 · modelo/exemplo.py</div>
+    <h2>A saída do programa</h2>
+    <pre><code>Imagem 0 (rotulo 5)
+Predicao antes do ajuste: <span class="num">1</span>
+Custo antes do ajuste: <span class="num">1.850811</span>
+Predicao depois do ajuste: <span class="num">1</span>
+Custo depois do ajuste: <span class="num">0.871287</span></code></pre>
+    <ul class="clean" style="margin-top:26px;">
+      <li>A predição pode continuar errada com <b>um</b> ajuste</li>
+      <li>Mas o custo <span class="green">cai</span> — o backprop está puxando os pesos na direção certa</li>
+    </ul>
+  </section>
+
+  <!-- 11 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">Comparativo</div>
+    <h2>Perceptron × rede atual</h2>
+    <table>
+      <thead>
+        <tr><th>Aspecto</th><th>Perceptron</th><th>Rede atual</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Neurônios</td><td>1</td><td>Rede com camada oculta</td></tr>
+        <tr><td>Ativação</td><td>Degrau</td><td>Sigmoid (derivável)</td></tr>
+        <tr><td>Entradas</td><td>25 pixels (5×5)</td><td>784 pixels (28×28)</td></tr>
+        <tr><td>Aprendizado</td><td>Ajuste quando erra</td><td>Backpropagation + gradiente</td></tr>
+        <tr><td>Regra do peso</td><td>w += taxa·erro·x</td><td>w ← w − taxa·∇w</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 12 -->
+  <section class="slide">
+    <div class="rule"></div>
+    <div class="kicker">Encerramento</div>
+    <h2>O que já temos e o que vem depois</h2>
+    <div class="two-col">
+      <div class="panel">
+        <h4 class="green">Já feito</h4>
+        <ul>
+          <li>Leitura real do MNIST</li>
+          <li>Forward, custo e backprop</li>
+          <li>Uma atualização de peso</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h4 class="amber">Próximos passos</h4>
+        <ul>
+          <li>Laço de treino completo</li>
+          <li>Quantização para inteiros</li>
+          <li>Implementação no FPGA</li>
+        </ul>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:36px; text-align:center; font-size:clamp(24px,2.4vw,40px); color:var(--text);">
+      Obrigado! <span class="accent">Perguntas?</span>
+    </p>
+  </section>
+
+</div>
+
+<div id="bar"></div>
+<div class="hud">
+  <button id="prev">← Anterior</button>
+  <span id="counter">1 / 12</span>
+  <button id="next">Próximo →</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('counter');
+  const bar = document.getElementById('bar');
+  let current = 0;
+
+  function render() {
+    slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+    bar.style.width = ((current + 1) / slides.length * 100) + '%';
+    history.replaceState(null, '', '#' + (current + 1));
+  }
+
+  function go(index) {
+    current = Math.max(0, Math.min(slides.length - 1, index));
+    render();
+  }
+
+  document.getElementById('next').addEventListener('click', () => go(current + 1));
+  document.getElementById('prev').addEventListener('click', () => go(current - 1));
+
+  window.addEventListener('keydown', (event) => {
+    const next = ['ArrowRight', 'ArrowDown', 'PageDown', ' '];
+    const prev = ['ArrowLeft', 'ArrowUp', 'PageUp'];
+    if (next.includes(event.key)) { event.preventDefault(); go(current + 1); }
+    else if (prev.includes(event.key)) { event.preventDefault(); go(current - 1); }
+    else if (event.key === 'Home') { event.preventDefault(); go(0); }
+    else if (event.key === 'End') { event.preventDefault(); go(slides.length - 1); }
+  });
+
+  const fromHash = parseInt(location.hash.replace('#', ''), 10);
+  if (!isNaN(fromHash)) current = Math.max(0, Math.min(slides.length - 1, fromHash - 1));
+  render();
+</script>
+</body>
+</html>
