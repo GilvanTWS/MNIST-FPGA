@@ -21,7 +21,10 @@ set_global_assignment -name TOP_LEVEL_ENTITY top_mac_sintese
 # Modulos compartilhados com a arquitetura paralela
 set_global_assignment -name VERILOG_FILE ../../comum/mac.v
 # Modulos da arquitetura sequencial
+set_global_assignment -name VERILOG_FILE ../../comum/rom.v
+set_global_assignment -name VERILOG_FILE ../../comum/ram_oculta.v
 set_global_assignment -name VERILOG_FILE ../top_mac_sintese.v
+set_global_assignment -name VERILOG_FILE ../top_mem_sintese.v
 # Restricoes de tempo
 set_global_assignment -name SDC_FILE rede_seq.sdc
 
@@ -44,6 +47,10 @@ set_global_assignment -name EDA_TEST_BENCH_FILE ../../../testes/tb_mac.v -sectio
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
 
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
+set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
 set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
 set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
 set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
